@@ -74,6 +74,39 @@ Allowed dependency direction:
 - Configuration objects contain all approved numeric rules; no mutable module
   globals hold game state.
 
+### Stage 2 realized interfaces
+
+- `models.graph.Vertex` and `Edge` are frozen validated records. Python-safe
+  `from_id`/`to_id` names represent the specification's `from`/`to` fields.
+- `TrackGraph` owns vertex/edge indexes and ordered adjacency lists of `Arc`
+  records. Blocking/restricting an edge or toggling a service replaces only the
+  indexed record and leaves topology intact.
+- `models.costs.CostModel` returns raw effective distance, seconds, fuel units,
+  difficulty penalty, and obstacle penalty plus the normalized scalar. Blocked
+  edges have no cost because they are not traversable; Restricted multiplies
+  effective time by the documented 1.5 default.
+- `algorithms.common` defines counters, immutable trace steps, a trace sink, and
+  structured unweighted/DFS/weighted results. A `TraceCollector` makes optional
+  steps part of returned results for the future Algorithm Lab.
+- `algorithms.heap.BinaryMinHeap` is manual; Dijkstra/A* use duplicate entries
+  with stale-entry rejection rather than a library decrease-key operation.
+- `engine.checkpoints.advance_checkpoint_progress` is the authoritative ordered
+  credit function. `engine.routing.plan_checkpoint_route` calls it and plans one
+  shortest-path leg per remaining checkpoint, then the lap boundary.
+
+### Stage 2 complexity contracts
+
+| Operation | Time | Auxiliary space |
+|---|---:|---:|
+| Adjacency storage | — | `O(V+E)` |
+| BFS traversal/path | `O(V+E)` | `O(V)` |
+| One DFS traversal/cycle/components pass | `O(V+E)` | `O(V)` |
+| Bounded simple-path enumeration | exponential worst case, stopped by count/length limits | `O(V)` recursion/path state plus returned paths |
+| Binary-heap push/pop/peek | `O(log n)` / `O(log n)` / `O(1)` | `O(n)` heap |
+| Dijkstra | `O((V+E) log V)` for simple graphs (`log E = O(log V)`) with stale entries skipped | `O(V+E)` worst case including duplicate heap entries |
+| A* | worst case comparable to Dijkstra; heuristic-dependent | `O(V+E)` worst case including reopened/duplicate heap entries |
+| Checkpoint route with `L` legs | sum of the selected shortest-path costs over `L` searches | sum/peak of leg result and search state |
+
 ## Fixed-step simulation
 
 Rendering supplies elapsed real time to a loop accumulator. The engine advances

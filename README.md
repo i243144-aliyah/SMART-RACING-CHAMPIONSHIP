@@ -2,9 +2,11 @@
 
 Smart Racing Championship is a Python 3.12, Pygame-based university Design
 and Analysis of Algorithms project. This repository is currently at **Stage
-1**: the requirements audit, architecture, package skeleton, and minimal clean
-quit window are present. The assessed algorithms and gameplay are intentionally
-not implemented yet.
+2**: the requirements/architecture foundation, graph and route models, BFS,
+DFS, Dijkstra, A*, checkpoint-aware route planning, and a minimal clean-quit
+window are present. The remaining assessed algorithms, full race simulation,
+circuits, experiments, and five-screen GUI are intentionally not implemented
+yet.
 
 ## Requirements
 
@@ -44,7 +46,7 @@ the project title appears, and close it using the window close button.
 
 ## Repository layout
 
-- `algorithms/`: pure assessed algorithms (future stages)
+- `algorithms/`: pure assessed algorithms (graph searches implemented; others later)
 - `models/`: authoritative graph, racer, event, and result records
 - `engine/`: deterministic rendering-independent simulation
 - `generation/`: MST/backtracking generation and validation
