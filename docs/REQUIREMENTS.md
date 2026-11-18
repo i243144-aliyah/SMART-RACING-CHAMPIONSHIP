@@ -1,0 +1,174 @@
+# Requirements Traceability Matrix
+
+Source: the complete `PROJECT_REQUIREMENTS.md` transcription, audited for Stage
+1 on 18 November 2026. The Markdown specification remains authoritative; this
+matrix summarizes it and does not override it.
+
+## Legend
+
+- Classification: **Mandatory**, **Default/recommended**, or **Bonus**.
+- Status: **Documented** means Stage 1 analysis is complete; **Skeleton** means
+  Stage 1 runnable structure exists; **Planned** means implementation belongs to
+  a later stage; **External** requires people/submission action outside code.
+- Test names beginning with `test_` are planned unless the status says Skeleton.
+
+## Sections 1–7 and 9
+
+| ID | Original section | Requirement | Class | Implementation owner | Verification/test | Status |
+|---|---|---|---|---|---|---|
+| R1-01 | 1 | Submit one correctly named ZIP through Google Classroom; one member submits. | Mandatory | Team / delivery | Final archive checklist and filename inspection | External |
+| R1-02 | 1 | Group has at most three actual members; all contribute, understand implementation, and attend demo/viva. | Mandatory | Team | Contribution record and attendance | External |
+| R1-03 | 1 | Supply functional executable, source, assets, setup/run instructions, report, and experimental results. | Mandatory | Whole project, `README.md`, `docs/`, packaging | Final deliverable audit; R9-31..36 | Planned |
+| R1-04 | 1 | Check archive for missing/corrupt/malicious files and submission errors. | Mandatory | Delivery process | Clean extraction, hashes/import/test/package checks | External |
+| R1-05 | 1 | Do not copy other groups' code; acknowledge permitted third-party libraries/assets. | Mandatory | Team/report | Attribution and source audit | External |
+| R1-06 | 1 | Late work follows only official course policy; no invented exception. | Mandatory | Team | Submission-time check | External |
+| R1-07 | 1 | Build a 2D top-down graph racing game with intersections, checkpoints, alternatives, shortcuts, services, obstacles, strategic resources, events, and deterministic opponents. | Mandatory | `models/`, `engine/`, `ui/`, `data/tracks/` | Complete-race integration suite | Planned |
+| R1-08 | 1 | Prioritize correct modelling, implementation/integration, complexity analysis, tests, and measurable results; no ML/RL. | Mandatory | Whole project | Architecture/import review, report and test audit | Documented |
+| R1-09 | 1 | Provide 3 playable circuits, >=10 mandatory checkpoints and >=2 shortcuts each. | Mandatory | `data/tracks/`, `models/` validator | `test_each_circuit_minimum_content` | Planned |
+| R1-10 | 1 | Provide 1 human and at least 3 computer racers. | Mandatory | `engine/`, `models/` | `test_minimum_racer_roster` | Planned |
+| R1-11 | 1 | Provide 5 accessible GUI screens, 12 algorithm families, and 5 studies. | Mandatory | `ui/`, `algorithms/`, `experiments/` | Screen navigation, checklist, experiment audit | Planned |
+| R1-12 | 1 | Every mandatory algorithm has a functional game role; Algorithm Lab calls the same implementation. | Mandatory | `algorithms/`, `engine/`, `generation/`, `ui/` | spy/trace integration tests; no duplicate implementations | Planned |
+| R2-01 | 2.1 Screen 1 | Main Menu starts Championship, Quick Race, or Algorithm Lab and exposes instructions/settings. | Mandatory | `ui/` | `test_main_menu_actions_accessible` | Planned |
+| R2-02 | 2.1 Screen 2 | Track Explorer/Route Planner shows graph, reachability, alternative paths, costs, comparisons, using BFS/DFS/Dijkstra/A*. | Mandatory | `ui/`, `algorithms/`, `engine/` | planner integration and displayed-cost tests | Planned |
+| R2-03 | 2.1 Screen 3 | Racing Screen shows cars, roads, checkpoints, fuel, nitro, race time, dynamic events; integrates routing/resources/event heap. | Mandatory | `ui/`, `engine/` | racing snapshot/render integration tests | Planned |
+| R2-04 | 2.1 Screen 4 | Algorithm Lab steps through current-track/data algorithms and counters using gameplay code. | Mandatory | `ui/`, `algorithms/` trace API | `test_lab_uses_gameplay_callable` | Planned |
+| R2-05 | 2.1 Screen 5 | Dashboard shows results, standings, statistics, and top-k using all three sorts and priority queue. | Mandatory | `ui/`, `engine/`, `algorithms/` | dashboard/ranking integration tests | Planned |
+| R2-06 | 2.1 | All listed functionality remains accessible even if screens are combined visually. | Mandatory | `ui/` | navigation/accessibility map test/manual audit | Planned |
+| R2-07 | 2.2 | Championship flow supports mode/circuit selection, inspection, race, results/points, common-comparator leaderboard updates, repeated races, and champion declaration. | Mandatory | `engine/`, `ui/` | `test_complete_championship_flow` | Planned |
+| R2-08 | 2.3 | Planning uses exploration/routing/resource recommendations; racing processes events/graph changes/rerouting; review uses sort/top-k. | Mandatory | `engine/`, `algorithms/`, `ui/` | end-to-end functional-role tests | Planned |
+| R2-09 | 2.3 | Expose strategic choices: short/difficult vs long/safe, nitro timing, shortcut value, refuelling, and closure recovery. | Mandatory | `engine/`, `ui/` | scenario integration tests | Planned |
+| R3-01 | 3.1 | Represent each circuit as adjacency-list graph `G=(V,E)` with sparse `O(V+E)` storage. | Mandatory | `models/` | `test_graph_adjacency_and_space_shape` | Planned |
+| R3-02 | 3.1 | Vertex has unique integer ID, coordinates, enumerated type, optional checkpoint order, and active service flag. | Mandatory | `models/` | boundary/model validation tests | Planned |
+| R3-03 | 3.1 | Edge has unique ID/references, endpoints, non-negative distance/baseTime/fuelCost, difficulty 1..5, Open/Blocked/Restricted status, shortcut and direction flags. | Mandatory | `models/` | edge validation parameter tests | Planned |
+| R3-04 | 3.1 | Undirected edges traverse both directions; directed edges are one-way. | Mandatory | `models/` | directed/undirected graph tests | Planned |
+| R3-05 | 3.1 | Block/unblock edges and activate/deactivate services without graph rebuild. | Mandatory | `models/`, `engine/` | identity-preserving dynamic-update tests | Planned |
+| R3-06 | 3.1 | Exclude Blocked edges; keep Restricted edges traversable with updated effective cost/time. | Mandatory | `models/`, `engine/`, `algorithms/` | blocked/restricted routing tests | Planned |
+| R3-07 | 3.2 | Racer record contains the specified identity, strategy, position, resource, lap/checkpoint, and time fields. | Mandatory | `models/` | racer serialization/validation test | Planned |
+| R3-08 | 3.2 | RaceResult and ChampionshipEntry contain every specified result/standing field. | Mandatory | `models/` | result round-trip/comparator test | Planned |
+| R3-09 | 3.2 | Event contains ID, type, trigger time, priority, insertion sequence, target, duration, cancelled state. | Mandatory | `models/` | event model validation test | Planned |
+| R3-10 | 3.3 | Use documented normalized non-negative scalar `wdD+wtT+wfF+wrR+woO`; all weights non-negative. | Mandatory | `engine/costs.py`, `models/` | normalization/non-negativity/oracle tests | Planned |
+| R3-11 | 3.3 | Display exactly the same scalar cost optimized by routing. | Mandatory | `engine/`, `ui/`, `algorithms/` | `test_displayed_and_optimized_cost_match` | Planned |
+| R3-12 | 3.3 | Provide Balanced, Speed, Economy, Safety presets with stated emphases and rationale. | Mandatory | `engine/costs.py`, `ui/` | preset weight/property tests | Planned |
+| R3-13 | 3.3 | At least one circuit chooses different routes under different presets. | Mandatory | `data/tracks/`, tests | `test_preset_changes_selected_route` | Planned |
+| R4-01 | 4.1 | Three distinct playable topologies include intersections, alternatives, >=1 cycle, >=1 dead end, several difficulties, fuel/nitro services, obstacles/closures, and multiple laps. | Mandatory | `data/tracks/`, validator | per-circuit topology/gameplay validation | Planned |
+| R4-02 | 4.2 | All racers start at start vertex with full fuel/configured nitro. | Mandatory | `engine/` | race initialization test | Planned |
+| R4-03 | 4.2 | Fixed laps; count lap only after checkpoints in order and lap boundary crossing. | Mandatory | `engine/` | ordered checkpoint/lap tests | Planned |
+| R4-04 | 4.2 | Skipping a checkpoint cannot complete lap; racer must return and visit it in order. | Mandatory | `engine/` | `test_skipped_checkpoint_rejected` | Planned |
+| R4-05 | 4.2 | Shortcut requires open, legal edge; every car stays on graph edges. | Mandatory | `engine/` | illegal movement/closed shortcut tests | Planned |
+| R4-06 | 4.2 | Insufficient fuel stops car; no permitted refuel/recovery route yields DNF. | Mandatory | `engine/` | insufficient-fuel/DNF tests | Planned |
+| R4-07 | 4.2 | Finish by time, with exact ties broken by lower racer ID. | Mandatory | `engine/` | exact finish tie test | Planned |
+| R4-08 | 4.2 | If time limit exists, rank unfinished by laps, checkpoints, elapsed time, racer ID and state points policy. | Mandatory | `engine/`, decisions | unfinished total-order and points tests | Planned |
+| R4-09 | 4.2 | Race uses 2 or 3 laps. | Default/recommended | config | configuration test | Planned |
+| R4-10 | 4.3 | Suggested defaults: fuel 100; edge use `fuelCost*(1+0.1*(difficulty-1))`; purchase <=40 with fixed positive-purchase stop time. | Default/recommended | `engine/`, config | fuel formula/cap/stop-time tests | Planned |
+| R4-11 | 4.3 | Suggested defaults: nitro capacity 3, active pickup collection, 1.5x speed 4 sec, one charge, 2x fuel for affected portion. | Default/recommended | `engine/`, config | nitro duration/cap/penalty tests | Planned |
+| R4-12 | 4.3 | Same fuel/nitro rules for human and opponents; freeze/tell tuned values before tests. | Mandatory | `engine/`, decisions | shared-rule parameterized tests | Planned |
+| R4-13 | 4.3 | DP resources are discrete; document fractional scaling and state-space effect. | Mandatory | `algorithms/`, report | conversion/complexity documentation tests | Planned |
+| R4-14 | 4.4 | At least 3 deterministic opponents reproduce behavior for identical inputs; no learning/ML. | Mandatory | `engine/opponents.py` | deterministic replay test | Planned |
+| R4-15 | 4.4 Opponent 1 | Follow stored main route; on blockage fixed detour else wait/recover; first station below 25%. | Mandatory | `engine/`, circuit data | opponent-1 scenario tests | Planned |
+| R4-16 | 4.4 Opponent 2 | Use designated shortcut when open/legal, else main route; first station below 25%. | Mandatory | `engine/`, circuit data | opponent-2 scenario tests | Planned |
+| R4-17 | 4.4 Opponent 3 | Choose minimum-distance available route, recompute on blockage, nearest reachable on-route station below 25%. | Mandatory | `engine/`, `algorithms/` | opponent-3 routing/refuel tests | Planned |
+| R4-18 | 4.4 | All opponents obey checkpoints, fuel, boundaries; same explicit recovery policy and elapsed-time accounting for all unless stated. | Mandatory | `engine/` | shared legality/recovery tests | Planned |
+| R4-19 | 4.5 | Manual min-heap event queue keyed `(triggerTime, priority, insertionSequence)`; lower numbers first. | Mandatory | `algorithms/heap.py`, `engine/events.py` | ordering/heap invariant tests | Planned |
+| R4-20 | 4.5 | Support blockage (priority 1), shortcut toggle (2), oil spill (~20s, 3), speed restriction (~15s, 4), station availability (~30s, 5), nitro booster (~25s/until collected, 6). | Mandatory | `engine/events.py` | event-type effect/expiry tests | Planned |
+| R4-21 | 4.5 | Apply same-time events in heap order before rerouting. | Mandatory | `engine/` | simultaneous event integration test | Planned |
+| R4-22 | 4.5 | Preserve overlapping effects independently; deterministic expiry; removing one retains others; define combination order. | Mandatory | `engine/effects.py` | overlapping/expiration tests | Planned |
+| R4-23 | 4.5 | Lazy cancellation; ignore cancelled event at heap top and explain memory trade-off. | Mandatory | `algorithms/heap.py`, report | cancellation/retained-entry test | Planned |
+| R4-24 | 4.5 | Validate targets/current-state validity and give temporary effects clear/restore actions. | Mandatory | `engine/`, loaders | missing-target/invalid-state tests | Planned |
+| R4-25 | 4.6 | Implement points table: 25,18,15,12,10,8,6,4,2,1 for positions 1..10. | Mandatory | `engine/scoring.py` | all positions and >10 test | Planned |
+| R4-26 | 4.6 | Define bonus points before tests. | Mandatory | config/decisions | scoring configuration test | Planned |
+| R4-27 | 4.6 | Shared total championship order: points desc, wins desc, sum positions asc, best fastest lap asc, racer ID asc. | Mandatory | `engine/ranking.py` | comparator tie-level tests | Planned |
+| R5-01 | 5.1 | BFS uses queue/visited/parent for reachability and minimum-edge path in `O(V+E)` time/`O(V)` auxiliary space. | Mandatory | `algorithms/bfs.py` | connected/disconnected/branch/singleton oracle tests | Planned |
+| R5-02 | 5.1 | DFS supports traversal, cycles, components, dead ends in `O(V+E)` per traversal and bounded alternative simple paths. | Mandatory | `algorithms/dfs.py` | cyclic/component/dead-end/limit tests | Planned |
+| R5-03 | 5.1 | Allow any start/destination; show reachable checkpoints/unreachable results; support cycles, dead ends, branches, disconnected graph. | Mandatory | algorithms/planner/UI | explorer integration tests | Planned |
+| R5-04 | 5.1 | Use given definitions for dead end and alternative; document count/path-length bound because enumeration may be exponential. | Mandatory | `algorithms/dfs.py`, decisions | definition and bound tests | Planned |
+| R5-05 | 5.1 | BFS minimizes edges, not distance/cost; no unreachable crash/loop. | Mandatory | `algorithms/bfs.py` | direct-vs-short-distance example and unreachable test | Planned |
+| R5-06 | 5.2 | Dijkstra gives optimal paths for non-negative scalar costs using suitable custom binary heap, target complexity `O((V+E)logV)`. | Mandatory | `algorithms/dijkstra.py`, heap | independent shortest-path oracle suite | Planned |
+| R5-07 | 5.2 | A* returns optimal cost under documented admissible heuristic/closed-set policy; use proven scalar lower bound or zero. | Mandatory | `algorithms/astar.py` | A*/Dijkstra cost agreement and heuristic tests | Planned |
+| R5-08 | 5.2 | Route checkpoint-aware legs in order; replan from current state after closure/cost update; never skip remaining checkpoint. | Mandatory | routing/engine | checkpoint leg and live-change tests | Planned |
+| R5-09 | 5.2 | Show distance, estimated time, exact cost, and compare >=2 candidates. | Mandatory | planner/UI | route display integration test | Planned |
+| R5-10 | 5.2 | Test source=target, unreachable, blocked, equal/zero costs, long route, immediate recalculation. | Mandatory | `tests/` | named routing edge-case suite | Planned |
+| R5-11 | 5.2 | Export expanded vertices, relaxed edges, heap operations, path cost, runtime; do not require A* fewer expansions always. | Mandatory | trace/counters/experiments | counter/export tests | Planned |
+| R5-12 | 5.3 | 0/1 knapsack DP uses explicit integer scalar cost/budget, each item once, stated recurrence/base cases, reconstruction, `O(mB)` behavior. | Mandatory | `algorithms/dp.py` | exhaustive oracle/reconstruction/state-count tests | Planned |
+| R5-13 | 5.3 | Do not silently conflate fuel/time/nitro; recommendations obey route, capacity, availability, race rules. | Mandatory | planner/engine | infeasible recommendation rejection tests | Planned |
+| R5-14 | 5.3 | Greedy selects by benefit/cost, handles zero costs and deterministic ratio ties, stays feasible, and is not presented as optimal. | Mandatory | `algorithms/greedy.py` | zero/tie/feasibility tests | Planned |
+| R5-15 | 5.3 | Supplied budget-10 example yields greedy A=30 and DP B+C=48; add two more strict counterexamples. | Mandatory | tests/experiments | three explicit expected-result cases | Planned |
+| R5-16 | 5.3 | DP matches exhaustive search on small cases and documents state, recurrence, transitions, reconstruction, complexity. | Mandatory | tests/report | parameterized exhaustive oracle | Planned |
+| R5-17 | 5.3 | Fixed-route refuelling DP with discrete fuel and `O(mC^2)` direct transitions. | Default/recommended extension | `algorithms/dp.py` | DP feasibility/stop-time oracle tests | Planned |
+| R5-18 | 5.4 | Backtracking generates constraint-satisfying placement; document exponential worst case and safe pruning rules. | Mandatory | `generation/backtracking.py` | valid/unsatisfiable/pruning tests | Planned |
+| R5-19 | 5.4 | Prim or Kruskal manually builds undirected MST from connected candidate graph; distinguish forest. | Mandatory | `algorithms/mst.py`, generation | MST weight/connectivity/disconnected tests | Planned |
+| R5-20 | 5.4 | Pipeline: vertices, candidate roads, MST, extra cycle/alternative/shortcut roads, backtracking placement, validate, bounded retry. | Mandatory | `generation/` | deterministic pipeline/retry tests | Planned |
+| R5-21 | 5.4 | Add one-way roads only after MST and validate directed ordered checkpoint/return reachability, alternatives and feasible fuel plan. | Mandatory | generator/validator | directed playability tests | Planned |
+| R5-22 | 5.4 | Reject invalid generated tracks; events deterministic; closure reroutes without race restart; disconnection never silently freezes. | Mandatory | generation/engine | invalid/replay/live-closure/recovery tests | Planned |
+| R5-23 | 5.5 | Implement manual stable Merge Sort `O(nlogn)`/`O(n)` extra; manual Quick Sort with stated pivot/partition and worst `O(n^2)`; manual in-place Heap Sort `O(nlogn)`. | Mandatory | `algorithms/sorting.py` | random/sorted/reverse/duplicates/singleton/empty tests | Planned |
+| R5-24 | 5.5 | Top-k uses custom priority queue with stated `O(nlogk)` approach (or heapify/extract alternative). | Mandatory | heap/ranking | top-k/full-prefix tests | Planned |
+| R5-25 | 5.5 | Every sort/top-k uses identical Section 4.6 comparator; complete outputs agree, including racer-ID final tie. | Mandatory | algorithms/engine | cross-sort/top-k/comparator tests | Planned |
+| R6-01 | 6 #1 | BFS: reachability and minimum-edge-count path. | Mandatory | `algorithms/bfs.py` | R5-01/R5-05 tests | Planned |
+| R6-02 | 6 #2 | DFS: traversal, cycles, components, bounded alternative paths. | Mandatory | `algorithms/dfs.py` | R5-02/R5-04 tests | Planned |
+| R6-03 | 6 #3 | Dijkstra: non-negative scalar optimal path. | Mandatory | `algorithms/dijkstra.py` | R5-06 tests | Planned |
+| R6-04 | 6 #4 | A*: heuristic-guided optimal path. | Mandatory | `algorithms/astar.py` | R5-07 tests | Planned |
+| R6-05 | 6 #5 | Dynamic programming: 0/1 knapsack and/or refuelling. | Mandatory | `algorithms/dp.py` | R5-12/R5-16 tests | Planned |
+| R6-06 | 6 #6 | Greedy: benefit/cost pickup heuristic. | Mandatory | `algorithms/greedy.py` | R5-14/R5-15 tests | Planned |
+| R6-07 | 6 #7 | Backtracking: constraint-based generation/placement. | Mandatory | `generation/`, `algorithms/` | R5-18 tests | Planned |
+| R6-08 | 6 #8 | Implement one of Prim/Kruskal for undirected MST backbone. | Mandatory | `algorithms/mst.py` | R5-19 tests | Planned |
+| R6-09 | 6 #9 | Custom heap/priority queue for event scheduling and top-k. | Mandatory | `algorithms/heap.py` | R4-19/R5-24 tests | Planned |
+| R6-10 | 6 #10 | Merge Sort is primary championship ranking. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Planned |
+| R6-11 | 6 #11 | Quick Sort is alternate ranking/comparison. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Planned |
+| R6-12 | 6 #12 | Heap Sort is third ranking implementation. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Planned |
+| R6-13 | 6 | Report distinguishes assessed algorithms from supporting data structures. | Mandatory | report | report checklist | Planned |
+| R7-01 | 7 general | Use multiple sizes and repeated runs (recommended >=5 after warm-up); consistent runtime conditions; mean and useful median/stddev. | Mandatory + recommended count | `experiments/` | experiment harness metadata/raw-run tests | Planned |
+| R7-02 | 7 general | Same machine/build/interpreter/instances; exclude rendering/I/O/delays; state initialization boundary; correctness outside timing; publish raw data. | Mandatory | `experiments/` | harness review and CSV reproducibility test | Planned |
+| R7-03 | Exp 1 | BFS/DFS: vary V/E sparse/dense; runtime, visited, examined; verify BFS/DFS correctness; discuss `O(V+E)`. | Mandatory | `experiments/experiment_1.py` | experiment-1 dataset/counter/oracle tests | Planned |
+| R7-04 | Exp 2 | Dijkstra/A*: multiple documented graphs; runtime, expanded, relaxed, heap ops, cost; equal optimum; discuss expansion variation. | Mandatory | `experiments/experiment_2.py` | experiment-2 dataset/counter/oracle tests | Planned |
+| R7-05 | Exp 3 | DP/greedy: vary items/budget including supplied and >=2 counterexamples; benefit/items/runtime/state count; exhaustive oracle. | Mandatory | `experiments/experiment_3.py` | experiment-3 dataset/oracle tests | Planned |
+| R7-06 | Exp 4 | Event heap: vary events; insertion/extraction timing/ops; equal key parts, cancellation, expiration; verify tuple order. | Mandatory | `experiments/experiment_4.py` | experiment-4 reference-order tests | Planned |
+| R7-07 | Exp 5 | Sort/top-k: random/sorted/reverse/duplicates, varying n; runtime/comparisons; small k and k near n; common-comparator oracle. | Mandatory | `experiments/experiment_5.py` | experiment-5 cross-method tests | Planned |
+| R7-08 | 7 report format | Every study includes objective, environment, input generation, sizes, procedure, metrics, table/chart, interpretation, limitations, conclusion; separate theory from measurement. | Mandatory | report/`experiments/` | report section checklist | Planned |
+| R9-01 | 9.1 Graph | Cover singleton, disconnected, cyclic, branching, dead-end, directed, undirected graphs. | Mandatory | `tests/` | graph edge-case suite | Planned |
+| R9-02 | 9.1 Routing | Cover source=target, unreachable, blocked, equal cost, zero weight, live graph changes. | Mandatory | `tests/` | routing edge-case suite | Planned |
+| R9-03 | 9.1 Resources | Cover insufficient fuel, full tank, unavailable station, capacity, zero-cost pickup, infeasible plan. | Mandatory | `tests/` | resource edge-case suite | Planned |
+| R9-04 | 9.1 Events | Cover simultaneous/ties, cancellation, expiration, missing target, overlapping effects. | Mandatory | `tests/` | event edge-case suite | Planned |
+| R9-05 | 9.1 Sorting | Cover empty/single, random, sorted, reverse, duplicate records with same comparator. | Mandatory | `tests/` | sorting edge-case suite | Planned |
+| R9-06 | 9.1 Integration | Cover complete race, multiple laps, ordered checkpoints, DNF, closure, standings. | Mandatory | `tests/` | engine/championship integration suite | Planned |
+| R9-07 | 9.2.1 | Report title page: project/course/section/members/registration numbers. | Mandatory | report/team | report checklist | Planned |
+| R9-08 | 9.2.2 | Report introduction and problem statement. | Mandatory | report | report checklist | Planned |
+| R9-09 | 9.2.3 | Report architecture and game flow. | Mandatory | report, `docs/ARCHITECTURE.md` | report checklist | Documented |
+| R9-10 | 9.2.4 | Report models, assumptions, normalization, game rules. | Mandatory | report, decisions | report checklist | Planned |
+| R9-11 | 9.2.5 | Report pseudocode, structures, correctness, complexity. | Mandatory | report | report checklist | Planned |
+| R9-12 | 9.2.6 | Report where each algorithm integrates into gameplay. | Mandatory | report, trace matrix | report checklist | Planned |
+| R9-13 | 9.2.7 | Report testing strategy, cases, results. | Mandatory | report/tests | report checklist | Planned |
+| R9-14 | 9.2.8 | Report all five studies with tables/charts/interpretation. | Mandatory | report/experiments | report checklist | Planned |
+| R9-15 | 9.2.9 | Report limitations, completed bonus challenges, future work. | Mandatory | report | report checklist | Planned |
+| R9-16 | 9.2.10 | Report conclusion and references/acknowledgements for permitted assets/libraries. | Mandatory | report | attribution checklist | Planned |
+| R9-17 | 9.3 | Deliver executable game and source. | Mandatory | packaging/whole project | packaged launch + source audit | Planned |
+| R9-18 | 9.3 | Deliver required assets and installation/execution README. | Mandatory | assets, `README.md` | clean-machine setup audit | Skeleton |
+| R9-19 | 9.3 | Deliver technical report PDF. | Mandatory | report | PDF opens/content checklist | Planned |
+| R9-20 | 9.3 | Deliver integrated same-code algorithm visualization. | Mandatory | UI/algorithms | lab/game identity test | Planned |
+| R9-21 | 9.3 | Deliver experimental results and raw result files. | Mandatory | experiments | reproducibility/raw-file audit | Planned |
+| R9-22 | 9.3 | Deliver one correctly named ZIP. | Mandatory | team/delivery | archive audit | External |
+| S1-01 | Stage 1 prompt | Required folder/package skeleton, `main.py`, dependencies, `.gitignore`, README, minimal clean-quit Pygame window. | Mandatory for Stage 1 | repository root/packages/UI | `tests/test_smoke.py`, structure/import checks | Skeleton |
+| S1-02 | Stage 1 prompt | Use Python 3.12 environment and record installed versions truthfully. | Mandatory for Stage 1 | `.venv312`, progress report | interpreter/version commands | Skeleton |
+| S1-03 | Stage 1 prompt | Preserve `AGENTS.md` and `PROJECT_REQUIREMENTS.md`; do not parse PDF by default. | Mandatory for Stage 1 | repository process | git diff/hash inspection | Documented |
+
+## Section 8 — advanced challenges (separate bonus scope)
+
+Section 8 explicitly labels these extension/bonus unless the instructor says
+otherwise. No such instruction is available. The mandatory MST and
+backtracking algorithms remain core requirements through Sections 5.4 and 6,
+even if automatic generation as a polished user-facing feature is not selected.
+
+| ID | Original section | Bonus requirement | Class | Implementation owner | Verification/test | Status |
+|---|---|---|---|---|---|---|
+| B8-01 | 8 Challenge 1 | Automatic circuit generation using MST backbone, extra edges and constrained placement; show an invalid candidate rejected and explain it. | Bonus | `generation/`, UI/report | generator validation demo/test | Not selected |
+| B8-02 | 8 Challenge 2 | Multi-objective route comparison across all four presets; explain scalarization limitation and demonstrate weight-driven route change. | Bonus (core preset/cost pieces still mandatory in 3.3) | engine/UI/report | multi-preset scenario | Not selected |
+| B8-03 | 8 Challenge 3 | Efficient live heap top-k, compare full sort, display leaders, explain effect of k/n. | Bonus (core top-k still mandatory in 5.5/6/7) | algorithms/UI/experiments | live analytics integration test | Not selected |
+
+## Stage 1 coverage summary
+
+- All 12 algorithm families are individually mapped as R6-01 through R6-12.
+- All five screens are mapped as R2-01 through R2-05.
+- All five experiments are mapped as R7-03 through R7-07.
+- Circuit topology/content is mapped in R1-09, R3-01..06, and R4-01.
+- Racer, race, fuel/nitro, opponent, event, scoring, and tie rules are mapped in
+  R4-02 through R4-27.
+- Section 9 edge cases, report sections, and deliverables are explicitly mapped.
+- Section 8 is separated above and is not silently promoted to mandatory scope.

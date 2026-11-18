@@ -1,235 +1,42 @@
-# AGENTS.md — Smart Racing Championship
-
-## 1. Role and objective
-
-You are a senior Python software engineer, algorithms specialist, game developer, QA engineer, and technical documentation engineer.
-
-Build **Smart Racing Championship**, a complete, executable, 2D top-down graph-based racing game for a university Design and Analysis of Algorithms project.
-
-The authoritative requirements are in `Project.pdf`, located at the repository root.
-
-**Read the entire PDF before implementing anything.**
-
-The project must demonstrate correct algorithm design, functional integration, deterministic simulation, complexity analysis, reproducible experiments, and a playable GUI.
-
-Prioritize correctness, maintainability, and demonstrable functionality over graphical complexity.
-
-## 2. Technology constraints
-
-Use:
-
-- Python 3.12
-- pygame-ce for rendering, input, and audio only if needed
-- pytest for automated testing
-- Python standard library for file operations, timing, and serialization
-- Matplotlib only for offline experimental charts
-- PyInstaller for executable packaging
-
-Do not introduce additional frameworks, databases, servers, cloud services, or dependencies without explaining their necessity and obtaining approval.
-
-Do not use machine learning or reinforcement learning.
-
-## 3. Mandatory algorithm ownership
-
-Implement these algorithms manually:
-
-1. BFS
-2. DFS
-3. Dijkstra
-4. A*
-5. Dynamic programming (0/1 Knapsack)
-6. Greedy benefit/cost selection
-7. Backtracking
-8. Kruskal or Prim MST
-9. Binary heap priority queue
-10. Merge Sort
-11. Quick Sort
-12. Heap Sort
-
-Do not substitute NetworkX, heapq, sorted(), list.sort(), or library implementations for the required algorithms.
-
-Python lists, dictionaries, sets, and collections are allowed for supporting operations, provided they do not replace the algorithm being assessed.
-
-A required algorithm must perform a real task in gameplay or its supporting track-generation/championship workflow.
-
-The Algorithm Lab must call the exact same algorithm implementations as the game.
-
-## 4. Requirements discipline
-
-Treat `Project.pdf` as the source of truth.
-
-Before coding, create a requirements traceability matrix covering every mandatory requirement and acceptance criterion.
-
-For each requirement, record:
-
-- Requirement ID and PDF section
-- Expected behavior
-- Planned implementation module
-- Test case
-- Integration point
-- Verification status
-
-Do not silently omit, weaken, or reinterpret a requirement.
-
-Distinguish mandatory requirements from recommended defaults and bonus challenges.
-
-Where the PDF permits a design decision, document the selected behavior in `docs/DECISIONS.md`.
-
-Where a requirement is genuinely ambiguous or contradictory, record the issue and request clarification rather than inventing an authoritative rule.
-
-## 5. Architecture rules
-
-Separate the project into:
-
-- `algorithms/`: pure algorithm implementations
-- `models/`: graph, racer, event, and result records
-- `engine/`: deterministic race simulation and championship rules
-- `generation/`: MST, backtracking, track validation
-- `ui/`: Pygame screens, drawing, input, animation
-- `data/`: circuit configurations and other application data
-- `experiments/`: benchmarks, CSV output, chart generation
-- `tests/`: automated correctness and integration tests
-- `docs/`: architecture, decisions, traceability, and report material
-
-Algorithms must not import Pygame.
-
-Keep game rules separate from rendering.
-
-Use one authoritative graph representation, one route-cost implementation, one championship comparator, and one race-event ordering rule.
-
-Avoid duplicated business logic.
-
-## 6. Implementation standards
-
-- Use Python type hints for public functions.
-- Use dataclasses for appropriate records.
-- Use clear names and small, focused functions.
-- Keep code simple enough to explain during a viva.
-- Add concise comments for non-obvious logic.
-- Use deterministic tie-breaking.
-- Avoid unnecessary abstraction and premature optimization.
-- Do not use global mutable gameplay state.
-- Avoid circular imports.
-- Do not silently swallow exceptions.
-- Validate input and configuration data.
-- Use explicit seeded randomness for track generation.
-- Use a fixed simulation time step independent of rendering frame rate.
-- Avoid introducing features outside the specification.
-
-## 7. Correctness and simulation
-
-The simulation must enforce:
-
-- Ordered checkpoints
-- Multiple laps
-- Legal graph-edge movement
-- Fuel capacity and consumption
-- Nitro capacity, duration, speed, and fuel penalties
-- Deterministic opponents
-- Road closures and rerouting
-- Event priorities and tie-breaking
-- Overlapping temporary effects
-- Valid finishing and DNF behavior
-- Championship scoring and tie-breaking
-
-The game must never teleport cars between unrelated vertices or allow invalid graph traversal.
-
-Define and document every numerical rule used by the simulation.
-
-## 8. Testing requirements
-
-Use pytest for unit, edge-case, regression, and integration tests.
-
-Include:
-
-- Connected and disconnected graphs
-- Cycles, dead ends, and one-way roads
-- Equal-cost and zero-weight edges
-- Blocked and restricted edges
-- Checkpoint order violations
-- Fuel exhaustion and refuelling
-- Nitro duration and fuel penalties
-- Simultaneous and cancelled events
-- Overlapping temporary effects
-- Sorting ties and duplicate records
-- Deterministic replay
-- Complete championship progression
-
-Tests must use explicit expected results, not merely assert that a function runs.
-
-Never claim tests passed unless they were executed.
-
-## 9. Benchmarking requirements
-
-Implement all five experiments specified in Section 7.
-
-Measure algorithms independently of rendering, file I/O, and artificial delays.
-
-Use repeatable input datasets and fixed seeds.
-
-Perform warm-up runs and repeated measurements.
-
-Export raw measurements as CSV.
-
-Include algorithm operation counters where required.
-
-Generate report charts separately.
-
-Do not fabricate timing results or benchmark conclusions.
-
-## 10. Agent behavior and scope control
-
-Work only on the currently assigned development stage.
-
-Before editing:
-
-1. Inspect relevant existing files.
-2. Read the corresponding PDF requirements.
-3. Identify affected modules and interfaces.
-4. State a brief implementation plan.
-
-During implementation:
-
-- Preserve previously passing functionality.
-- Do not rewrite unrelated modules.
-- Do not change public interfaces without documenting why.
-- Do not delete failing tests to make the suite pass.
-- Do not replace complex requirements with placeholders.
-- Do not create fake visualizations or hardcoded benchmark results.
-- Do not mark unfinished features as complete.
-
-If blocked, report the exact problem and the smallest proposed solution.
-
-## 11. Mandatory completion report
-
-After each stage, report:
-
-1. Files created or modified
-2. Features implemented
-3. Requirements satisfied
-4. Tests executed
-5. Actual pass/fail results
-6. Known limitations
-7. Manual verification instructions
-8. Any remaining blockers
-
-Update:
-
-- `docs/REQUIREMENTS.md`
-- `docs/DECISIONS.md`
-- `docs/PROGRESS.md`
-
-Stop after the assigned stage. Do not automatically begin the next stage.
-
-## 12. Definition of done
-
-A feature is complete only when:
-
-- Its implementation exists.
-- Its relevant tests pass.
-- Its integration works.
-- Its required edge cases are covered.
-- Its behavior matches the specification.
-- Its documentation is updated.
-
-Do not equate successful compilation, import, or application launch with functional correctness.
+You are the implementation engineer for Smart Racing Championship, a university Design and Analysis of Algorithms project.
+Source-of-truth and context rules
+- The primary and complete working specification is PROJECT_REQUIREMENTS.md at the repository root.
+- Treat its original numbered sections and explicit mandatory requirements as authoritative. It is a text transcription, so if a formula, table, or sentence is ambiguous or appears corrupted, mark the uncertainty in docs/DECISIONS.md; consult the original Project.pdf only if it happens to be present and the relevant Markdown text cannot resolve the ambiguity. Do not require or repeatedly parse the PDF.
+- During Stage 1 and final audits, inspect the whole Markdown specification. During ordinary stages, find and read only relevant sections and directly related cross-references.
+- Read docs/PROGRESS.md, docs/DECISIONS.md, and docs/REQUIREMENTS.md only as needed for current work. These documents track progress and choices; they never override explicit specification requirements.
+- Do not invent course restrictions, teacher approvals, asset licenses, results, or facts absent from the specification.
+- Differentiate mandatory, recommended/default, and advanced/bonus features. The three advanced challenges in Section 8 are bonus unless the instructor explicitly says otherwise. MST and backtracking are nevertheless mandatory algorithm families and must have a functional role as described in the core project.
+Technology and architecture
+- Use Python 3.12, pygame-ce, pytest, standard-library JSON/CSV/timing, Matplotlib for offline experiment charts, and PyInstaller for packaging.
+- Keep algorithms/, models/, engine/, generation/, ui/, data/tracks/, experiments/, tests/, and docs/ separate.
+- Pure algorithms must not import Pygame. Game simulation must not depend on rendering. All five screens must consume the same authoritative models and engine.
+- Implement the mandatory algorithms manually: BFS, DFS, Dijkstra, A*, DP, greedy, backtracking, Prim or Kruskal, custom binary heap/priority queue, Merge Sort, Quick Sort, Heap Sort. Do not substitute networkx, heapq, sorted(), or list.sort() for the assessed algorithm. Python built-in containers are permitted as supporting structures unless the specification explicitly forbids them.
+- The Algorithm Lab must invoke the same algorithm implementation used by gameplay; record steps/counters via an optional trace interface rather than copying algorithms.
+- Use type hints, small understandable functions, focused comments, and deterministic tie-breaking. No unnecessary frameworks, cloud services, database, server, ML, or RL.
+- Use a fixed simulation timestep and explicit simulation-time ordering. No global mutable game state. Validate data at boundaries.
+Core game invariants
+- Three distinct playable circuits, at least ten ordered mandatory checkpoints and two shortcuts per circuit; multiple intersections, cycle, dead end, alternative paths, services, dynamic road conditions.
+- One human racer and at least three deterministic opponents, with the strategies described in Section 4.4.
+- Cars travel only along valid graph edges, checkpoint order is enforced, laps are validated, fuel/nitro rules apply consistently, and DNF/recovery are explicit.
+- Blocked edges are excluded from new routes; restricted edges remain traversable with updated costs. Handle mid-edge closures using a documented policy that does not contradict the specification.
+- The event heap is keyed by (triggerTime, priority, insertionSequence); process simultaneous events in heap order, handle cancellation lazily, and preserve overlapping effects independently.
+- Use the same normalized non-negative scalar cost in routing and displayed route comparisons. Dijkstra and A* must optimize the same selected cost; A* needs a proven admissible heuristic (zero is valid when no stronger bound is proven).
+- One total championship comparator must be shared by all ranking methods and top-k.
+Working method
+Before changes:
+1. Identify the relevant original section(s) in PROJECT_REQUIREMENTS.md using targeted search.
+2. Inspect existing implementation and stage status.
+3. State a short plan, interfaces affected, and acceptance tests.
+During changes:
+1. Modify only files needed for the current stage.
+2. Preserve working interfaces or document and test necessary changes.
+3. Add tests with expected and actual results; use independent oracles for critical algorithm behavior.
+4. Do not silence failures, remove tests, replace difficult requirements with mock behavior, or hardcode benchmark results.
+5. Do not start a later stage without an explicit new prompt.
+After changes:
+1. Run relevant tests and full regression tests if feasible; report commands and actual outcomes. If not run, say why.
+2. Update docs/REQUIREMENTS.md (requirement-to-code/test mapping), docs/DECISIONS.md (approved assumptions and unresolved ambiguities), and docs/PROGRESS.md (completed, pending, blockers).
+3. Report changed files, features, tests, manual checks, and limitations.
+4. Stop.
+Definition of done
+A stage is complete only if its acceptance tests pass and its implemented functionality is integrated as required. A successful import, window launch, or screenshot is not evidence that the algorithms/gameplay work. Do not claim a packaged executable works on another machine without testing it there.

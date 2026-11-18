@@ -1,2 +1,13 @@
 .venv/
+.venv312/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.spec
+.idea/
+.vscode/
+experiments/results/
