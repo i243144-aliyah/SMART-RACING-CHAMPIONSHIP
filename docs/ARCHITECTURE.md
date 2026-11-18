@@ -107,6 +107,47 @@ Allowed dependency direction:
 | A* | worst case comparable to Dijkstra; heuristic-dependent | `O(V+E)` worst case including reopened/duplicate heap entries |
 | Checkpoint route with `L` legs | sum of the selected shortest-path costs over `L` searches | sum/peak of leg result and search state |
 
+### Stage 3 resource interfaces
+
+- `algorithms.selection.SelectionItem` gives each indivisible pickup a unique
+  integer ID, integer scalar cost, and integer benefit. The pure DP and greedy
+  implementations share `SelectionResult`; neither knows about fuel or nitro.
+- `algorithms.dp.knapsack_01` retains the full table and take decisions so item
+  reconstruction and exact state counts are available to gameplay, experiments,
+  and the Algorithm Lab.
+- `models.resources.ResourceRules` is the frozen source for fuel capacity,
+  difficulty multiplier, station limit/time, and nitro capacity/speed/duration/
+  fuel multiplier. `models.costs.CostModel` uses the same difficulty-adjusted
+  fuel value for routing's `F(e)`.
+- `engine.resources` applies those rules to legal route edges. Nitro progress is
+  calculated as a fraction of an edge, unused window time carries forward, and
+  insufficient fuel rejects entry to the next edge.
+- `engine.resource_planner` validates stations against an authoritative
+  `RoutePlan`. Nitro pickup candidates must be active and have a reachable
+  checkpoint-neutral round trip. The default Knapsack budget is integer tenths
+  of detour seconds; fuel and nitro slots are validated separately afterward.
+- Refuelling DP from Section 5.3 remains a recommended extension, not a hidden
+  mandatory dependency of the implemented 0/1 Knapsack feature.
+
+For Knapsack, `dp[i][b]` is the best benefit using the first `i` items within
+integer detour-time budget `b`. The base row is `dp[0][b] = 0`. If item cost
+`c_i > b`, the state copies `dp[i-1][b]`; otherwise it is the maximum of that
+value and `dp[i-1][b-c_i] + v_i`. Reconstruction follows stored take decisions
+backward. Zero-cost items still use the previous row, so each can be selected at
+most once. The `O(mB)` bound is pseudo-polynomial in numeric budget `B`, and a
+smaller time unit increases `B` and the table proportionally.
+
+### Stage 3 complexity contracts
+
+| Operation | Time | Space |
+|---|---:|---:|
+| 0/1 Knapsack with reconstruction | `O(mB)` | `O(mB)` |
+| Greedy explicit ratio ordering | `O(m²)` | `O(m)` |
+| Edge fuel/nitro calculation | `O(1)` | `O(1)` |
+| Simulate a route of `p` edges | `O(p × d)` with current adjacency lookup (`d` local out-degree) | `O(p)` returned traversal records |
+| Validate refuelling | `O(p)` route-membership check | `O(1)` |
+| Build `r` pickup candidates | one base route plus `2r` Dijkstra searches | candidate paths/results |
+
 ## Fixed-step simulation
 
 Rendering supplies elapsed real time to a loop accumulator. The engine advances

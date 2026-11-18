@@ -10,8 +10,9 @@ matrix summarizes it and does not override it.
 - Status: **Documented** means analysis is complete; **Skeleton** means runnable
   structure exists; **Implemented** means code and acceptance tests pass;
   **Partial** means an in-scope foundation exists but later integration remains;
-  **Planned** belongs to a later stage; **External** requires people/submission
-  action outside code.
+  **Planned** belongs to a later stage; **Deferred optional** is a recommended
+  extension not selected as mandatory scope; **External** requires people/
+  submission action outside code.
 - Test names beginning with `test_` are planned unless the status says Skeleton.
 
 ## Sections 1–7 and 9
@@ -61,10 +62,10 @@ matrix summarizes it and does not override it.
 | R4-07 | 4.2 | Finish by time, with exact ties broken by lower racer ID. | Mandatory | `engine/` | exact finish tie test | Planned |
 | R4-08 | 4.2 | If time limit exists, rank unfinished by laps, checkpoints, elapsed time, racer ID and state points policy. | Mandatory | `engine/`, decisions | unfinished total-order and points tests | Planned |
 | R4-09 | 4.2 | Race uses 2 or 3 laps. | Default/recommended | config | configuration test | Planned |
-| R4-10 | 4.3 | Suggested defaults: fuel 100; edge use `fuelCost*(1+0.1*(difficulty-1))`; purchase <=40 with fixed positive-purchase stop time. | Default/recommended | `engine/`, config | fuel formula/cap/stop-time tests | Planned |
-| R4-11 | 4.3 | Suggested defaults: nitro capacity 3, active pickup collection, 1.5x speed 4 sec, one charge, 2x fuel for affected portion. | Default/recommended | `engine/`, config | nitro duration/cap/penalty tests | Planned |
-| R4-12 | 4.3 | Same fuel/nitro rules for human and opponents; freeze/tell tuned values before tests. | Mandatory | `engine/`, decisions | shared-rule parameterized tests | Planned |
-| R4-13 | 4.3 | DP resources are discrete; document fractional scaling and state-space effect. | Mandatory | `algorithms/`, report | conversion/complexity documentation tests | Planned |
+| R4-10 | 4.3 | Suggested defaults: fuel 100; edge use `fuelCost*(1+0.1*(difficulty-1))`; purchase <=40 with fixed positive-purchase stop time. | Default/recommended | `models/resources.py`, `engine/resources.py` | fuel formula/cap/5-second stop tests | Implemented |
+| R4-11 | 4.3 | Suggested defaults: nitro capacity 3, active pickup collection, 1.5x speed 4 sec, one charge, 2x fuel for affected portion. | Default/recommended | `models/resources.py`, `engine/resources.py` | duration/cap/partial-edge penalty tests | Implemented |
+| R4-12 | 4.3 | Same fuel/nitro rules for human and opponents; freeze/tell tuned values before tests. | Mandatory | shared `ResourceRules`, future racer policies | authoritative shared calculations pass; racer integration pending | Partial |
+| R4-13 | 4.3 | DP resources are discrete; document fractional scaling and state-space effect. | Mandatory | `algorithms/dp.py`, decisions/architecture | integer 0.1-second budget and state-count tests | Implemented |
 | R4-14 | 4.4 | At least 3 deterministic opponents reproduce behavior for identical inputs; no learning/ML. | Mandatory | `engine/opponents.py` | deterministic replay test | Planned |
 | R4-15 | 4.4 Opponent 1 | Follow stored main route; on blockage fixed detour else wait/recover; first station below 25%. | Mandatory | `engine/`, circuit data | opponent-1 scenario tests | Planned |
 | R4-16 | 4.4 Opponent 2 | Use designated shortcut when open/legal, else main route; first station below 25%. | Mandatory | `engine/`, circuit data | opponent-2 scenario tests | Planned |
@@ -90,12 +91,12 @@ matrix summarizes it and does not override it.
 | R5-09 | 5.2 | Show distance, estimated time, exact cost, and compare >=2 candidates. | Mandatory | structured route results and future UI | result metrics pass; visual comparison pending | Partial |
 | R5-10 | 5.2 | Test source=target, unreachable, blocked, equal/zero costs, long route, immediate recalculation. | Mandatory | `tests/` | complete routing edge-case suite | Implemented |
 | R5-11 | 5.2 | Export expanded vertices, relaxed edges, heap operations, path cost, runtime; do not require A* fewer expansions always. | Mandatory | counters/results and future experiments | counters/path cost implemented; runtime export pending | Partial |
-| R5-12 | 5.3 | 0/1 knapsack DP uses explicit integer scalar cost/budget, each item once, stated recurrence/base cases, reconstruction, `O(mB)` behavior. | Mandatory | `algorithms/dp.py` | exhaustive oracle/reconstruction/state-count tests | Planned |
-| R5-13 | 5.3 | Do not silently conflate fuel/time/nitro; recommendations obey route, capacity, availability, race rules. | Mandatory | planner/engine | infeasible recommendation rejection tests | Planned |
-| R5-14 | 5.3 | Greedy selects by benefit/cost, handles zero costs and deterministic ratio ties, stays feasible, and is not presented as optimal. | Mandatory | `algorithms/greedy.py` | zero/tie/feasibility tests | Planned |
-| R5-15 | 5.3 | Supplied budget-10 example yields greedy A=30 and DP B+C=48; add two more strict counterexamples. | Mandatory | tests/experiments | three explicit expected-result cases | Planned |
-| R5-16 | 5.3 | DP matches exhaustive search on small cases and documents state, recurrence, transitions, reconstruction, complexity. | Mandatory | tests/report | parameterized exhaustive oracle | Planned |
-| R5-17 | 5.3 | Fixed-route refuelling DP with discrete fuel and `O(mC^2)` direct transitions. | Default/recommended extension | `algorithms/dp.py` | DP feasibility/stop-time oracle tests | Planned |
+| R5-12 | 5.3 | 0/1 knapsack DP uses explicit integer scalar cost/budget, each item once, stated recurrence/base cases, reconstruction, `O(mB)` behavior. | Mandatory | `algorithms/dp.py` | exhaustive oracle/reconstruction/state-count tests | Implemented |
+| R5-13 | 5.3 | Do not silently conflate fuel/time/nitro; recommendations obey route, capacity, availability, race rules. | Mandatory | `engine/resource_planner.py`, `engine/resources.py` | unavailable/unreachable/fuel/capacity rejection tests | Implemented |
+| R5-14 | 5.3 | Greedy selects by benefit/cost, handles zero costs and deterministic ratio ties, stays feasible, and is not presented as optimal. | Mandatory | `algorithms/greedy.py` | zero/tie/feasibility tests | Implemented |
+| R5-15 | 5.3 | Supplied budget-10 example yields greedy A=30 and DP B+C=48; add two more strict counterexamples. | Mandatory | `tests/test_selection.py` | all three explicit cases pass | Implemented |
+| R5-16 | 5.3 | DP matches exhaustive search on small cases and documents state, recurrence, transitions, reconstruction, complexity. | Mandatory | `algorithms/dp.py`, tests/docs | parameterized independent exhaustive oracle | Implemented |
+| R5-17 | 5.3 | Fixed-route refuelling DP with discrete fuel and `O(mC^2)` direct transitions. | Default/recommended extension | not selected in Stage 3 | explicitly retained as optional extension | Deferred optional |
 | R5-18 | 5.4 | Backtracking generates constraint-satisfying placement; document exponential worst case and safe pruning rules. | Mandatory | `generation/backtracking.py` | valid/unsatisfiable/pruning tests | Planned |
 | R5-19 | 5.4 | Prim or Kruskal manually builds undirected MST from connected candidate graph; distinguish forest. | Mandatory | `algorithms/mst.py`, generation | MST weight/connectivity/disconnected tests | Planned |
 | R5-20 | 5.4 | Pipeline: vertices, candidate roads, MST, extra cycle/alternative/shortcut roads, backtracking placement, validate, bounded retry. | Mandatory | `generation/` | deterministic pipeline/retry tests | Planned |
@@ -108,8 +109,8 @@ matrix summarizes it and does not override it.
 | R6-02 | 6 #2 | DFS: traversal, cycles, components, bounded alternative paths. | Mandatory | `algorithms/dfs.py` | R5-02/R5-04 tests | Implemented |
 | R6-03 | 6 #3 | Dijkstra: non-negative scalar optimal path. | Mandatory | `algorithms/shortest_paths.py` | R5-06 tests | Implemented |
 | R6-04 | 6 #4 | A*: heuristic-guided optimal path. | Mandatory | `algorithms/shortest_paths.py` | R5-07 tests | Implemented |
-| R6-05 | 6 #5 | Dynamic programming: 0/1 knapsack and/or refuelling. | Mandatory | `algorithms/dp.py` | R5-12/R5-16 tests | Planned |
-| R6-06 | 6 #6 | Greedy: benefit/cost pickup heuristic. | Mandatory | `algorithms/greedy.py` | R5-14/R5-15 tests | Planned |
+| R6-05 | 6 #5 | Dynamic programming: 0/1 knapsack and/or refuelling. | Mandatory | `algorithms/dp.py` | R5-12/R5-16 tests | Implemented |
+| R6-06 | 6 #6 | Greedy: benefit/cost pickup heuristic. | Mandatory | `algorithms/greedy.py` | R5-14/R5-15 tests | Implemented |
 | R6-07 | 6 #7 | Backtracking: constraint-based generation/placement. | Mandatory | `generation/`, `algorithms/` | R5-18 tests | Planned |
 | R6-08 | 6 #8 | Implement one of Prim/Kruskal for undirected MST backbone. | Mandatory | `algorithms/mst.py` | R5-19 tests | Planned |
 | R6-09 | 6 #9 | Custom heap/priority queue for event scheduling and top-k. | Mandatory | `algorithms/heap.py` | binary heap/Dijkstra complete; event/top-k pending | Partial |
@@ -127,7 +128,7 @@ matrix summarizes it and does not override it.
 | R7-08 | 7 report format | Every study includes objective, environment, input generation, sizes, procedure, metrics, table/chart, interpretation, limitations, conclusion; separate theory from measurement. | Mandatory | report/`experiments/` | report section checklist | Planned |
 | R9-01 | 9.1 Graph | Cover singleton, disconnected, cyclic, branching, dead-end, directed, undirected graphs. | Mandatory | `tests/` | graph/DFS/BFS edge-case suite | Implemented |
 | R9-02 | 9.1 Routing | Cover source=target, unreachable, blocked, equal cost, zero weight, live graph changes. | Mandatory | `tests/` | routing/shortest-path suite | Implemented |
-| R9-03 | 9.1 Resources | Cover insufficient fuel, full tank, unavailable station, capacity, zero-cost pickup, infeasible plan. | Mandatory | `tests/` | resource edge-case suite | Planned |
+| R9-03 | 9.1 Resources | Cover insufficient fuel, full tank, unavailable station, capacity, zero-cost pickup, infeasible plan. | Mandatory | `tests/test_selection.py`, `tests/test_resources.py` | complete Stage 3 resource edge-case suite | Implemented |
 | R9-04 | 9.1 Events | Cover simultaneous/ties, cancellation, expiration, missing target, overlapping effects. | Mandatory | `tests/` | event edge-case suite | Planned |
 | R9-05 | 9.1 Sorting | Cover empty/single, random, sorted, reverse, duplicate records with same comparator. | Mandatory | `tests/` | sorting edge-case suite | Planned |
 | R9-06 | 9.1 Integration | Cover complete race, multiple laps, ordered checkpoints, DNF, closure, standings. | Mandatory | `tests/` | engine/championship integration suite | Planned |

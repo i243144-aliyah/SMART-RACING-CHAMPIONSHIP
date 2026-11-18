@@ -30,10 +30,10 @@ def test_effective_metrics_preserve_units_and_restricted_time() -> None:
 
     assert metrics.distance == 5
     assert metrics.time == 15
-    assert metrics.fuel == 3
+    assert metrics.fuel == pytest.approx(3.6)
     assert metrics.difficulty_penalty == 2
     assert metrics.obstacle_penalty == 2
-    assert model.edge_cost(edge) == pytest.approx(0.5 + 0.75 + 0.1 + 0.5 + 0.4)
+    assert model.edge_cost(edge) == pytest.approx(0.5 + 0.75 + 0.12 + 0.5 + 0.4)
 
 
 def test_blocked_cost_and_invalid_normalization_are_rejected() -> None:

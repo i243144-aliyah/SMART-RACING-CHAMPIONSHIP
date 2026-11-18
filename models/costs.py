@@ -12,6 +12,7 @@ from math import hypot, isfinite
 from typing import Callable
 
 from models.graph import Edge, EdgeStatus, TrackGraph
+from models.resources import DEFAULT_RESOURCE_RULES, ResourceRules, edge_fuel_required
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,8 +91,11 @@ class CostModel:
     weights: CostWeights = CostPreset.BALANCED.weights
     references: CostReferences = CostReferences()
     restricted_time_multiplier: float = 1.5
+    resource_rules: ResourceRules = DEFAULT_RESOURCE_RULES
 
     def __post_init__(self) -> None:
+        if not isinstance(self.resource_rules, ResourceRules):
+            raise ValueError("resource_rules must be a ResourceRules record")
         if (
             not isinstance(self.restricted_time_multiplier, (int, float))
             or isinstance(self.restricted_time_multiplier, bool)
@@ -107,6 +111,7 @@ class CostModel:
         *,
         references: CostReferences | None = None,
         restricted_time_multiplier: float = 1.5,
+        resource_rules: ResourceRules = DEFAULT_RESOURCE_RULES,
     ) -> CostModel:
         if not isinstance(preset, CostPreset):
             raise ValueError("preset must be a CostPreset")
@@ -114,6 +119,7 @@ class CostModel:
             weights=preset.weights,
             references=references or CostReferences(),
             restricted_time_multiplier=restricted_time_multiplier,
+            resource_rules=resource_rules,
         )
 
     def effective_metrics(self, edge: Edge) -> EffectiveEdgeMetrics:
@@ -125,7 +131,7 @@ class CostModel:
         return EffectiveEdgeMetrics(
             distance=float(edge.distance),
             time=float(time),
-            fuel=float(edge.fuel_cost),
+            fuel=edge_fuel_required(edge, self.resource_rules),
             difficulty_penalty=float(edge.difficulty - 1),
             obstacle_penalty=float(edge.obstacle_penalty),
         )
