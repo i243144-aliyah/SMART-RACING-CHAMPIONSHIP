@@ -404,7 +404,10 @@ there are no benchmark-only copies of the algorithms.
 
 The standard profile covers multiple graph/item/event/record sizes and every
 required data distribution. Environment and configuration JSON accompany raw
-CSV, grouped mean/median/sample-standard-deviation CSV, PNG charts, and one
-structured Markdown report per study. Timer resolution is recorded separately
-from its nanosecond timestamp unit.
+CSV, metric-aware grouped mean/median/sample-standard-deviation CSV, PNG
+charts, and one structured Markdown report per study. Reports derive explicit
+dataset-size lists, result tables, and measured observations while keeping
+theoretical bounds separate. Timer resolution is recorded separately from its
+nanosecond timestamp unit. One frozen `experiments/results/latest/` export is
+tracked as a deliverable; other transient result directories remain ignored.
 

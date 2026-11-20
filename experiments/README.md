@@ -16,8 +16,10 @@ checks, CSV/JSON writing, chart generation, rendering, sleeps, and assertions
 are outside timing. Event insertion intentionally includes constructing and
 filling a fresh queue; event extraction pre-fills the queue outside timing.
 
-Each export contains raw CSV rows, mean/median/sample-standard-deviation
-summaries, PNG charts rendered by Matplotlib's non-interactive Agg backend,
-per-study reports, the exact configuration, and the detected environment.
+Each export contains raw CSV rows, metric-aware mean/median/sample-standard-
+deviation summaries, PNG charts rendered by Matplotlib's non-interactive Agg
+backend, per-study dataset/result tables and measured interpretations, the
+exact configuration, and the detected environment. The frozen `results/latest`
+export is tracked for delivery; other result directories remain ignored.
 `perf_counter_ns()` returns timestamps in nanosecond units but does not promise
 nanosecond clock resolution; the actual clock metadata is exported.

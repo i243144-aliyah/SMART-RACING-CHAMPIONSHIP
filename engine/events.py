@@ -25,6 +25,7 @@ class EventQueue:
         self._heap: BinaryMinHeap[Event] = BinaryMinHeap()
         self._events: dict[int, Event] = {}
         self._known_ids: set[int] = set()
+        self._known_sequences: set[int] = set()
         self._cancelled_ids: set[int] = set()
         self._next_sequence = 0
 
@@ -50,14 +51,12 @@ class EventQueue:
     def insert(self, event: Event) -> None:
         if event.event_id in self._known_ids:
             raise ValueError(f"duplicate event id {event.event_id}")
-        if any(
-            existing.insertion_sequence == event.insertion_sequence
-            for existing in self._events.values()
-        ):
+        if event.insertion_sequence in self._known_sequences:
             raise ValueError(
                 f"duplicate insertion sequence {event.insertion_sequence}"
             )
         self._known_ids.add(event.event_id)
+        self._known_sequences.add(event.insertion_sequence)
         self._events[event.event_id] = event
         if event.cancelled:
             self._cancelled_ids.add(event.event_id)

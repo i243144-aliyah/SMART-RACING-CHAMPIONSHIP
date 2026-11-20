@@ -1,0 +1,19 @@
+{
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "implementation": "CPython",
+  "python_debug": false,
+  "python_optimization_level": 0,
+  "platform": "Windows-11-10.0.22000-SP0",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 58 Stepping 9, GenuineIntel",
+  "perf_counter_implementation": "QueryPerformanceCounter()",
+  "perf_counter_resolution_seconds": 1e-07,
+  "perf_counter_monotonic": true,
+  "perf_counter_adjustable": false,
+  "packages": {
+    "pygame-ce": "2.5.8",
+    "pytest": "9.2.0",
+    "matplotlib": "3.11.2"
+  },
+  "timing_note": "perf_counter_ns timestamps use ns units; this does not guarantee nanosecond clock resolution."
+}

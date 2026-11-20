@@ -40,9 +40,11 @@ def analyze_dfs(
 
     counters = AlgorithmCounters()
     traversal = _traversal(graph, start_id, counters, trace)
-    components = _weak_components(graph)
-    has_cycle = _has_cycle(graph)
-    dead_ends = () if finish_id is None else _dead_ends(graph, finish_id)
+    components = _weak_components(graph, counters)
+    has_cycle = _has_cycle(graph, counters)
+    dead_ends = () if finish_id is None else _dead_ends(
+        graph, finish_id, counters
+    )
     main_path: tuple[int, ...] = ()
     alternatives: tuple[tuple[int, ...], ...] = ()
     truncated = False
@@ -105,7 +107,10 @@ def _traversal(
     return tuple(order)
 
 
-def _weak_components(graph: TrackGraph) -> tuple[tuple[int, ...], ...]:
+def _weak_components(
+    graph: TrackGraph,
+    counters: AlgorithmCounters,
+) -> tuple[tuple[int, ...], ...]:
     visited: set[int] = set()
     components: list[tuple[int, ...]] = []
     for root in graph.vertex_ids():
@@ -117,7 +122,9 @@ def _weak_components(graph: TrackGraph) -> tuple[tuple[int, ...], ...]:
         while stack:
             current = stack.pop()
             component.append(current)
-            for neighbor in reversed(graph.weak_neighbors(current)):
+            neighbors = graph.weak_neighbors(current)
+            counters.examined_edges += len(neighbors)
+            for neighbor in reversed(neighbors):
                 if neighbor not in visited:
                     visited.add(neighbor)
                     stack.append(neighbor)
@@ -125,12 +132,13 @@ def _weak_components(graph: TrackGraph) -> tuple[tuple[int, ...], ...]:
     return tuple(components)
 
 
-def _has_cycle(graph: TrackGraph) -> bool:
+def _has_cycle(graph: TrackGraph, counters: AlgorithmCounters) -> bool:
     color = {vertex_id: 0 for vertex_id in graph.vertex_ids()}
 
     def visit(vertex_id: int, parent_edge_id: int | None) -> bool:
         color[vertex_id] = 1
         for arc in graph.neighbors(vertex_id):
+            counters.examined_edges += 1
             edge = graph.edge(arc.edge_id)
             if not edge.directed and arc.edge_id == parent_edge_id:
                 continue
@@ -147,7 +155,12 @@ def _has_cycle(graph: TrackGraph) -> bool:
     return False
 
 
-def _can_reach(graph: TrackGraph, source_id: int, target_id: int) -> bool:
+def _can_reach(
+    graph: TrackGraph,
+    source_id: int,
+    target_id: int,
+    counters: AlgorithmCounters,
+) -> bool:
     stack = [source_id]
     visited = {source_id}
     while stack:
@@ -155,19 +168,25 @@ def _can_reach(graph: TrackGraph, source_id: int, target_id: int) -> bool:
         if current == target_id:
             return True
         for arc in graph.neighbors(current):
+            counters.examined_edges += 1
             if arc.to_id not in visited:
                 visited.add(arc.to_id)
                 stack.append(arc.to_id)
     return False
 
 
-def _dead_ends(graph: TrackGraph, finish_id: int) -> tuple[int, ...]:
+def _dead_ends(
+    graph: TrackGraph,
+    finish_id: int,
+    counters: AlgorithmCounters,
+) -> tuple[int, ...]:
     result: list[int] = []
     for vertex_id in graph.vertex_ids():
         vertex = graph.vertex(vertex_id)
         if vertex_id == finish_id or vertex.checkpoint_order is not None:
             continue
         outgoing = graph.neighbors(vertex_id)
+        counters.examined_edges += len(outgoing)
         structural_dead_end = (
             vertex.type is VertexType.DEAD_END
             or not outgoing
@@ -176,7 +195,9 @@ def _dead_ends(graph: TrackGraph, finish_id: int) -> tuple[int, ...]:
                 and vertex.type not in {VertexType.START, VertexType.FINISH}
             )
         )
-        if structural_dead_end or not _can_reach(graph, vertex_id, finish_id):
+        if structural_dead_end or not _can_reach(
+            graph, vertex_id, finish_id, counters
+        ):
             result.append(vertex_id)
     return tuple(result)
 

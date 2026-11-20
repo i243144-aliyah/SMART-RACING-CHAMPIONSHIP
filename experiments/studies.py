@@ -198,6 +198,11 @@ def _fill_queue(events: tuple[Event, ...], cancel_stride: int | None = None) -> 
     return queue
 
 
+def _fill_queue_size(events: tuple[Event, ...]) -> int:
+    """Fill a queue but retain only its O(1) size result between timed runs."""
+    return _fill_queue(events).storage_size
+
+
 def _drain(queue: EventQueue) -> tuple[tuple[float, int, int], ...]:
     keys: list[tuple[float, int, int]] = []
     while True:
@@ -236,7 +241,7 @@ def experiment_4(config: BenchmarkConfig, profile: str) -> Study:
         if _drain(_fill_queue(events, 10)) != cancelled_expected:
             raise AssertionError("lazy cancellation changed live ordering")
         for phase, operation, setup, live_count in (
-            ("insertion", lambda event_list: _fill_queue(event_list), lambda events=events: events, count),
+            ("insertion", _fill_queue_size, lambda events=events: events, count),
             ("extraction", _drain, lambda events=events: _fill_queue(events), count),
             ("cancelled-extraction", _drain, lambda events=events: _fill_queue(events, 10), count - len(cancelled_ids)),
         ):
@@ -251,8 +256,8 @@ def experiment_4(config: BenchmarkConfig, profile: str) -> Study:
         "Measure custom-heap insertion/extraction and validate deterministic event ordering and lifecycle behavior.",
         "Create fixed equal-time/priority-rich event sets. Insertion includes constructing and filling a new queue; extraction setup pre-fills outside timing. Verify key order, lazy cancellation, and an explicit EventEngine expiration before timing.",
         "Insertion/extraction runtime, scheduled count, live extractions, and logical heap operations.",
-        "The custom heap push/pop operations are O(log n), so a heap-only fill or drain is O(n log n). EventQueue insertion also performs a linear duplicate-sequence validation scan, making its current wrapper insertion O(n) and a full fill O(n^2); cancelled entries are discarded lazily during extraction.",
-        "Logical operation counts are reported, not internal comparison/swap counters. Object allocation and EventQueue validation are included in insertion; queue prefill is excluded from extraction. This study exposes the wrapper validation cost rather than claiming it is heap cost.",
+        "EventQueue insert/extract use custom O(log n) heap operations; a full fill or drain is O(n log n). Historical event IDs and insertion sequences use O(1) set membership, while cancelled entries are discarded lazily during extraction.",
+        "Logical queue operations are reported, not internal comparison/swap counters. Object allocation and validation are included in insertion; queue prefill is excluded from extraction.",
         "Timestamp/priority/sequence ordering, cancellation, and expiration checks passed before measurements.")
 
 

@@ -53,6 +53,15 @@ def test_lazy_cancellation_retains_storage_until_heap_top() -> None:
     assert queue.storage_size == 1
 
 
+def test_insertion_sequence_uniqueness_is_historical() -> None:
+    queue = EventQueue()
+    queue.insert(Event(1, EventType.ROAD_BLOCKAGE, 1, 7, 0))
+    assert queue.extract().event_id == 1
+
+    with pytest.raises(ValueError, match="duplicate insertion sequence 7"):
+        queue.insert(Event(2, EventType.ROAD_BLOCKAGE, 2, 7, 0))
+
+
 def test_same_time_six_event_types_apply_in_heap_order_before_recalculation() -> None:
     graph = _event_graph()
     engine = EventEngine(graph)

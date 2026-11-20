@@ -10,4 +10,6 @@ dist/
 *.spec
 .idea/
 .vscode/
-experiments/results/
+experiments/results/*
+!experiments/results/latest/
+!experiments/results/latest/**

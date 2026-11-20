@@ -10,6 +10,7 @@ import sys
 import time
 from collections import defaultdict
 from pathlib import Path
+from statistics import mean
 from typing import Any
 
 from experiments.harness import BenchmarkConfig, runtime_summary
@@ -17,6 +18,9 @@ from experiments.studies import Row, Study
 
 
 GROUP_FIELDS = ("algorithm", "case", "input_size", "preset", "k")
+_SUMMARY_EXCLUDED = frozenset(
+    {"experiment", "run", "runtime_ns", *GROUP_FIELDS}
+)
 
 
 def environment_record() -> dict[str, Any]:
@@ -62,17 +66,157 @@ def _write_csv(path: Path, rows: tuple[Row, ...]) -> None:
 
 
 def summarize(rows: tuple[Row, ...]) -> tuple[Row, ...]:
-    grouped: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+    grouped: dict[tuple[Any, ...], list[Row]] = defaultdict(list)
     for row in rows:
         key = tuple(row.get(field, "") for field in GROUP_FIELDS)
-        grouped[key].append(int(row["runtime_ns"]))
+        grouped[key].append(row)
     summaries: list[Row] = []
-    for key, runtimes in grouped.items():
+    for key, group_rows in grouped.items():
         row = {field: value for field, value in zip(GROUP_FIELDS, key)}
+        runtimes = [int(source["runtime_ns"]) for source in group_rows]
         row.update(runtime_summary(runtimes))
+        metric_names: list[str] = []
+        for source in group_rows:
+            for field in source:
+                if field not in _SUMMARY_EXCLUDED and field not in metric_names:
+                    metric_names.append(field)
+        for field in metric_names:
+            values = [source.get(field, "") for source in group_rows]
+            first = values[0]
+            if all(value == first for value in values):
+                row[field] = first
+            elif all(
+                isinstance(value, (int, float)) and not isinstance(value, bool)
+                for value in values
+            ):
+                row[f"{field}_mean"] = mean(values)
         summaries.append(row)
-    summaries.sort(key=lambda row: tuple(str(row.get(field, "")) for field in GROUP_FIELDS))
+    summaries.sort(
+        key=lambda row: (
+            str(row.get("algorithm", "")),
+            str(row.get("case", "")),
+            str(row.get("preset", "")),
+            int(row.get("input_size", 0)),
+            -1 if row.get("k", "") == "" else int(row["k"]),
+        )
+    )
     return tuple(summaries)
+
+
+def _dataset_description(rows: tuple[Row, ...]) -> str:
+    sizes = sorted({int(row["input_size"]) for row in rows})
+    cases = sorted({str(row.get("case", "")) for row in rows if row.get("case", "") != ""})
+    presets = sorted({str(row.get("preset", "")) for row in rows if row.get("preset", "") != ""})
+    k_values = sorted({int(row["k"]) for row in rows if row.get("k", "") != ""})
+    parts = [f"Input sizes: `{', '.join(str(value) for value in sizes)}`."]
+    if cases:
+        parts.append(f"Cases: `{', '.join(cases)}`.")
+    if presets:
+        parts.append(f"Presets: `{', '.join(presets)}`.")
+    if k_values:
+        parts.append(f"Top-k values: `{', '.join(str(value) for value in k_values)}`.")
+    return " ".join(parts)
+
+
+def _display_value(row: Row, field: str) -> str:
+    if field == "mean_ms":
+        return f"{float(row['mean_ns']) / 1_000_000.0:.4f}"
+    value = row.get(field, "")
+    if isinstance(value, float):
+        return f"{value:.6g}"
+    return str(value)
+
+
+def _result_table(study_number: int, summary: tuple[Row, ...]) -> str:
+    fields = {
+        1: ("algorithm", "case", "input_size", "vertices", "edges", "mean_ms", "visited_vertices", "examined_edges"),
+        2: ("algorithm", "case", "preset", "input_size", "mean_ms", "expanded_vertices", "relaxed_edges", "heap_operations", "optimal_cost"),
+        3: ("algorithm", "case", "input_size", "budget", "mean_ms", "selected_items", "total_benefit", "dp_states"),
+        4: ("case", "input_size", "mean_ms", "heap_operations", "live_extractions"),
+        5: ("algorithm", "case", "input_size", "k", "mean_ms", "comparisons"),
+    }[study_number]
+    labels = tuple(field.replace("_", " ") for field in fields)
+    lines = [
+        "| " + " | ".join(labels) + " |",
+        "|" + "|".join("---" for _ in fields) + "|",
+    ]
+    for row in summary:
+        lines.append(
+            "| " + " | ".join(_display_value(row, field) for field in fields) + " |"
+        )
+    return "\n".join(lines)
+
+
+def _observed_interpretation(study: Study, summary: tuple[Row, ...]) -> str:
+    if study.number == 1:
+        statements: list[str] = []
+        for algorithm in ("BFS", "DFS"):
+            for case in ("sparse", "denser"):
+                selected = [row for row in summary if row["algorithm"] == algorithm and row["case"] == case]
+                selected.sort(key=lambda row: int(row["input_size"]))
+                first, last = selected[0], selected[-1]
+                runtime_ratio = float(last["mean_ns"]) / max(1.0, float(first["mean_ns"]))
+                work_ratio = float(last["examined_edges"]) / max(1.0, float(first["examined_edges"]))
+                statements.append(
+                    f"{algorithm}/{case}: size {first['input_size']}→{last['input_size']}, "
+                    f"examined-edge count {first['examined_edges']}→{last['examined_edges']} "
+                    f"({work_ratio:.2f}×), mean runtime {runtime_ratio:.2f}×"
+                )
+        return "; ".join(statements) + ". The counters grow linearly with the generated V+E; timing ratios are observations, not a complexity proof."
+    if study.number == 2:
+        by_condition: dict[tuple[str, str], dict[str, Row]] = defaultdict(dict)
+        for row in summary:
+            by_condition[(str(row["case"]), str(row["preset"]))][str(row["algorithm"])] = row
+        fewer = equal = more = 0
+        exceptions: list[str] = []
+        for (case, preset), algorithms in by_condition.items():
+            a_expanded = int(algorithms["A*"]["expanded_vertices"])
+            d_expanded = int(algorithms["Dijkstra"]["expanded_vertices"])
+            if a_expanded < d_expanded:
+                fewer += 1
+            elif a_expanded == d_expanded:
+                equal += 1
+                exceptions.append(f"{case}/{preset} equal at {a_expanded}")
+            else:
+                more += 1
+                exceptions.append(f"{case}/{preset} A* {a_expanded} vs Dijkstra {d_expanded}")
+        details = "; ".join(exceptions) if exceptions else "none"
+        return f"Across {len(by_condition)} graph/preset conditions, A* expanded fewer vertices in {fewer}, equal in {equal}, and more in {more}; non-fewer cases: {details}. Every paired optimal cost matched."
+    if study.number == 3:
+        by_case: dict[str, dict[str, Row]] = defaultdict(dict)
+        for row in summary:
+            by_case[str(row["case"])][str(row["algorithm"])] = row
+        comparisons = []
+        for case in ("supplied", "counterexample-2", "counterexample-3"):
+            values = by_case[case]
+            comparisons.append(
+                f"{case}: Greedy {values['Greedy']['total_benefit']} vs DP {values['DP']['total_benefit']}"
+            )
+        return "; ".join(comparisons) + ". DP state counts follow (items+1)(budget+1), and exhaustive checks matched DP for all cases through 16 items."
+    if study.number == 4:
+        insertions = [row for row in summary if row["case"] == "insertion"]
+        insertions.sort(key=lambda row: int(row["input_size"]))
+        first, last = insertions[0], insertions[-1]
+        ratio = float(last["mean_ns"]) / max(1.0, float(first["mean_ns"]))
+        return f"Insertion grew from {float(first['mean_ns']) / 1_000_000.0:.3f} ms at n={first['input_size']} to {float(last['mean_ns']) / 1_000_000.0:.3f} ms at n={last['input_size']} ({ratio:.2f}× observed). Exact key ordering, lazy cancellation, and expiration checks passed separately."
+    merge = {
+        (str(row["case"]), int(row["input_size"])): row
+        for row in summary
+        if row["algorithm"] == "Merge Sort"
+    }
+    small_better = small_total = near_better = near_total = 0
+    for row in summary:
+        if row["algorithm"] != "Top-k heap":
+            continue
+        baseline = merge[(str(row["case"]), int(row["input_size"]))]
+        better = float(row["mean_ns"]) < float(baseline["mean_ns"])
+        if int(row["k"]) <= 5:
+            small_total += 1
+            small_better += int(better)
+        else:
+            near_total += 1
+            near_better += int(better)
+    return f"Top-k had lower observed mean runtime than Merge Sort in {small_better}/{small_total} small-k conditions and {near_better}/{near_total} near-n conditions. This machine/workload observation is reported separately from O(n log k) and sorting complexity."
 
 
 def _chart(path: Path, study: Study, summary: tuple[Row, ...]) -> None:
@@ -104,7 +248,14 @@ def _chart(path: Path, study: Study, summary: tuple[Row, ...]) -> None:
     plt.close(figure)
 
 
-def _report(study: Study, environment: dict[str, Any], config: BenchmarkConfig, summary_name: str, chart_name: str) -> str:
+def _report(
+    study: Study,
+    summary: tuple[Row, ...],
+    environment: dict[str, Any],
+    config: BenchmarkConfig,
+    summary_name: str,
+    chart_name: str,
+) -> str:
     return f"""# Experiment {study.number} — {study.title}
 
 ## Objective
@@ -125,7 +276,7 @@ def _report(study: Study, environment: dict[str, Any], config: BenchmarkConfig, 
 
 ## Input generation and dataset sizes
 
-All pseudo-random inputs use fixed root seed `{config.seed}`. Exact cases and sizes are in the raw CSV. Production graph, cost, selection, event, sorting, top-k, and comparator implementations are called directly.
+All pseudo-random inputs use fixed root seed `{config.seed}`. {_dataset_description(study.rows)} Production graph, cost, selection, event, sorting, top-k, and comparator implementations are called directly.
 
 ## Procedure
 
@@ -141,7 +292,13 @@ All pseudo-random inputs use fixed root seed `{config.seed}`. Exact cases and si
 
 ![Mean runtime chart]({chart_name})
 
+### Result table
+
+{_result_table(study.number, summary)}
+
 ## Interpretation
+
+{_observed_interpretation(study, summary)}
 
 {study.interpretation}
 
@@ -175,7 +332,17 @@ def export_results(studies: tuple[Study, ...], output_dir: Path, config: Benchma
         _write_csv(raw_path, study.rows)
         _write_csv(summary_path, summary)
         _chart(chart_path, study, summary)
-        report_path.write_text(_report(study, environment, config, summary_path.name, chart_path.name), encoding="utf-8")
+        report_path.write_text(
+            _report(
+                study,
+                summary,
+                environment,
+                config,
+                summary_path.name,
+                chart_path.name,
+            ),
+            encoding="utf-8",
+        )
         written.extend((raw_path, summary_path, chart_path, report_path))
     readme = output_dir / "README.md"
     readme.write_text(

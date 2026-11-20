@@ -1169,3 +1169,202 @@ Changing the earlier event-queue implementation was outside Stage 8 scope.
   algorithm calls.
 - Generated result files are ignored by Git intentionally; retain the complete
   results directory with a submission to preserve measured evidence.
+
+## Independent Stage 8 senior review — 20 November 2026
+
+### Review scope and evidence
+
+Reviewed only Section 7 plus directly related Sections 5.4, 5.5 and 6,
+`AGENTS.md`, the Stage 8 harness/studies/exporter, generated standard-profile
+artifacts, experiment tests, and the traceability matrix. No Stage 9 work or
+unrelated implementation change was made.
+
+Commands and actual outcomes:
+
+- `.venv312\Scripts\python.exe -m pytest tests\test_experiments.py -q`:
+  **2 passed in 4.96s**.
+- `.venv312\Scripts\python.exe -m pytest -q`:
+  **127 passed in 12.52s**.
+- `.venv312\Scripts\python.exe -m pip check`:
+  **No broken requirements found.**
+- Standard export inspection: five raw CSV files contain **850 rows** and no
+  row has `correct` other than `True`; this verifies the exported field, not an
+  independent re-execution of every assertion.
+
+### Findings
+
+#### REV8-01 — High — EventQueue insertion violates the specified heap complexity
+
+- **Verified fact / location:** `engine/events.py::EventQueue.insert`, especially
+  the `any(... for existing in self._events.values())` duplicate-sequence scan.
+- **Reproduction:** inspect lines 50–65 or run Experiment 4. The standard export
+  reports mean insertion time rising from 957,140 ns at 100 events to
+  1,689,903,160 ns at 5,000 events. Independently of noisy timings, the source
+  performs an O(n) scan before each heap push.
+- **Expected:** Section 5.4 specifies O(log n) priority-queue insert/extract.
+- **Actual:** the underlying heap push is O(log n), but the public event-queue
+  insertion used by the race and experiment is O(n); filling n events is O(n²).
+  The report discloses this, but disclosure does not satisfy the stated bound.
+- **Smallest correction:** maintain a set of all used insertion sequences, check
+  it in O(1), and preserve sequences in that set after extraction so historical
+  uniqueness is retained. Add a scaling/structural regression test.
+
+#### REV8-02 — Medium — Required experiment reports contain headings but omit dataset tables and observed analysis
+
+- **Verified fact / location:** `experiments/output.py::_report` and the
+  `Study.interpretation` strings in `experiments/studies.py`.
+- **Reproduction:** open any generated `*_report.md`. The “Input generation and
+  dataset sizes” section says sizes are in the raw CSV but lists no sizes. The
+  result section links files and embeds a runtime chart but contains no result
+  table. Experiment 1 says “Interpret runtime alongside examined edges” rather
+  than discussing the observed growth; Experiment 5 states only theoretical
+  bounds and does not interpret measured full-sort versus top-k behavior.
+- **Expected:** Section 7 requires each study to include dataset sizes, a result
+  table/chart, interpretation, and a separation of measured observations from
+  theory. The Stage 8 prompt also requires metrics and useful summaries.
+- **Actual:** charts and raw data exist, but the reports defer sizes/results to
+  CSV and several “interpretations” are generic instructions or theory. All
+  summary CSVs aggregate runtime only; visited/examined/expanded/relaxed/heap
+  operations/cost/benefit/state/comparison metrics remain unsummarized.
+- **Smallest correction:** generate a compact per-study table containing sizes,
+  mean/dispersion and the required counters/outcomes, then derive explicit
+  observations (including the one equal-expansion A*/Dijkstra case and actual
+  top-k/full-sort comparisons) without inferring complexity from timings.
+
+#### REV8-03 — Medium — DFS examined-edge counter does not cover the timed DFS analysis
+
+- **Verified fact / location:** `experiments/studies.py::experiment_1` times
+  `analyze_dfs`; `algorithms/dfs.py::analyze_dfs` reports counters updated by
+  `_traversal`, while `_weak_components` and `_has_cycle` perform additional
+  adjacency scans without updating them.
+- **Reproduction:** the 50-vertex/100-edge sparse raw row reports exactly 100 DFS
+  examined edges, even though the timed call also executes component and cycle
+  passes. The same one-pass count appears for every Experiment 1 DFS case.
+- **Expected:** the recorded examined-edge metric should describe the operation
+  whose runtime is measured, or the report must explicitly scope it to the
+  traversal phase.
+- **Actual:** runtime covers the complete DFS analysis but `examined_edges`
+  covers only traversal, making runtime/counter interpretation misleading.
+- **Smallest correction:** either count adjacency examinations in all timed DFS
+  analysis passes, with sub-counters if useful, or time/report traversal and
+  analysis separately and label the existing counter precisely.
+
+#### REV8-04 — Medium — Stage 8 tests do not enforce the claimed report/schema coverage
+
+- **Verified fact / location:** `tests/test_experiments.py::test_all_five_quick_studies_export_reproducible_artifacts`.
+- **Reproduction:** the test checks only non-empty files, at least five raw rows,
+  `correct=True`, and the presence of `## Limitations`. Removing Objective,
+  Environment, dataset sizes, Procedure, Metrics, Interpretation, Conclusion,
+  required case families, or required metric columns would not fail it.
+- **Expected:** tests supporting R7-01 through R7-08 should verify the five case
+  matrices, required raw fields, five-run groups, summary statistics, all report
+  headings, and known correctness outcomes/counterexamples.
+- **Actual:** production prechecks catch several algorithm failures, but export
+  and report regressions can pass. The traceability claim “artifact/report-
+  section test” is therefore stronger than the test.
+- **Smallest correction:** parameterize required cases/columns/headings, assert
+  every summary group has five samples and correct statistics, and assert the
+  supplied DP result plus Dijkstra/A* and sort/top-k agreement from exported
+  rows rather than trusting the literal `correct` field.
+
+#### REV8-05 — Medium — Required measured artifacts are ignored and can disappear from a Git-based handoff
+
+- **Verified fact / location:** `.gitignore` entry `experiments/results/` and
+  traceability row R9-21 in `docs/REQUIREMENTS.md`.
+- **Reproduction:** `git check-ignore -v experiments/results/latest/01_raw.csv`
+  identifies `.gitignore:13`; the same applies to reports, charts, configuration
+  and environment metadata. `git status` therefore cannot show the required
+  results as deliverables.
+- **Expected:** published raw measurements and experiment results survive the
+  normal project handoff described by the repository.
+- **Actual:** files exist locally and are reproducible, but are excluded from a
+  Git-based archive unless manually copied. R9-21 is marked Implemented.
+- **Smallest correction:** track one frozen standard result set (or move it to a
+  tracked report-artifact directory) while continuing to ignore transient runs.
+- **Assumption explicitly separated:** this becomes a lost-deliverable defect if
+  submission is assembled from tracked files. A filesystem ZIP that explicitly
+  includes ignored files would retain them; the submission workflow is not yet
+  known.
+
+#### REV8-06 — Low — Insertion timing retains every prior filled queue
+
+- **Verified fact / location:** `experiments/harness.py::benchmark` stores each
+  returned result in `samples`; Experiment 4 insertion returns the complete
+  `EventQueue` from `experiments/studies.py::_fill_queue`.
+- **Reproduction:** during a five-run 5,000-event insertion case, all five queue
+  heaps/dictionaries remain reachable until the case completes. Other study
+  results are much smaller immutable records.
+- **Expected:** measured repetitions should avoid growing retained state that can
+  change allocator/garbage-collector conditions between runs.
+- **Actual:** insertion runs accumulate large queue results even though only
+  runtime is exported for that phase.
+- **Smallest correction:** make the timed insertion callable return an O(1)
+  scalar such as `storage_size`, or add a result projection so the harness does
+  not retain the full queue.
+
+#### REV8-07 — Low — Traceability remains stale outside the new R7 rows
+
+- **Verified fact / location:** `docs/REQUIREMENTS.md` row R9-05 remains
+  `Planned`, although `tests/test_championship.py` covers empty/singleton,
+  random, sorted, reverse and duplicate-heavy records and Stage 8 repeats the
+  four nontrivial distributions. R7-08 is marked Implemented despite REV8-02.
+- **Reproduction:** compare the cited row with tests at
+  `test_all_manual_sorts_match_independent_oracle` and
+  `test_all_manual_sorts_handle_empty_and_singleton`.
+- **Expected:** traceability status and evidence match current code and honest
+  acceptance state.
+- **Actual:** one fulfilled sorting-test row is stale, while the experiment-
+  report row is overstated.
+- **Smallest correction:** mark R9-05 Implemented with exact tests, and mark
+  R7-08 Partial until the report-content gap is corrected.
+
+### Review conclusion
+
+The five studies execute deterministically with fixed inputs, use the shared
+production implementations, export raw measurements, and pass all current
+tests. Stage 8 is **not acceptance-complete** because REV8-01 contradicts the
+explicit priority-queue complexity and REV8-02 leaves required report content
+incomplete. REV8-03 and REV8-04 weaken metric validity and regression evidence;
+REV8-05 is a conditional delivery risk. No fixes were applied during this
+independent review.
+
+## Stage 8 audit resolution — 21 November 2026
+
+All seven independent-review findings above are resolved. The historical audit
+remains as the defect record; this section supersedes its former “not
+acceptance-complete” conclusion.
+
+| Finding | Resolution and regression evidence |
+|---|---|
+| REV8-01 | `EventQueue` now keeps historically used insertion sequences in a set. Validation is O(1), followed by the custom heap's O(log n) push; sequences remain reserved after extraction. A regression test proves historical duplicate rejection. |
+| REV8-02 | Metric-aware summaries now retain required counters/outcomes alongside mean, median, sample standard deviation, min and max runtime. Every generated report lists exact sizes/cases/presets/k values, embeds a metric result table and chart, and derives concrete measured observations separately from theoretical bounds. |
+| REV8-03 | DFS counters now include adjacency examinations performed by traversal, weak-component, cycle, dead-end/reachability and bounded-path analysis. A two-vertex regression proves the three always-run passes total six examined arcs. |
+| REV8-04 | Experiment tests now enforce required case/algorithm matrices, raw schemas, five-run groups, exact summary statistics, every report heading, explicit size/table content, the supplied 30-versus-48 result, Dijkstra/A* cost agreement, and artifact readability. |
+| REV8-05 | `.gitignore` now ignores transient result directories while explicitly retaining `experiments/results/latest/**`. The frozen 23-file standard export is visible to `git status` for normal tracked-file delivery. |
+| REV8-06 | The insertion timing callable returns only the queue's O(1) `storage_size`; prior filled queues are no longer retained across measured repetitions. Queue construction and insertion remain inside the intended timed boundary. |
+| REV8-07 | R9-05 now maps the implemented empty/singleton and four-distribution sorting tests. R7-03, R7-06, R7-08, R9-21 and the heap mapping now cite the corrected counters, reports, artifact policy and tests. |
+
+### Corrected standard export
+
+Command:
+
+`.venv312\Scripts\python.exe -m experiments.run_all --profile standard --output experiments/results/latest`
+
+Actual outcome: **5 studies, 850 raw measured rows, 23 trackable export files**;
+all 850 rows have `correct=True`. The corrected Experiment 2 report identifies
+23 fewer-expansion conditions, one equal condition and zero greater conditions
+without multiplying conclusions by timing repetitions. Experiment 4 now
+measures the corrected public O(log n) insertion path rather than the former
+linear validation scan.
+
+### Post-resolution verification
+
+- Focused event/DFS/experiment suite: **25 passed in 5.84s**.
+- Full regression suite: **130 passed in 13.95s**.
+- Byte compilation: exit code 0 with no diagnostics.
+- `pip check`: `No broken requirements found.`
+- Assessed algorithm source audit: no `heapq` or `networkx` substitution; no
+  built-in `sorted()`/`.sort()` in `algorithms/`.
+
+Stage 8 is acceptance-complete after these corrections. No later stage was
+started.

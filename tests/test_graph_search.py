@@ -191,3 +191,15 @@ def test_optional_trace_and_counters_are_returned() -> None:
     assert result.counters.examined_edges == 2
     assert {step.action for step in result.trace} >= {"discover", "expand"}
 
+
+def test_dfs_examined_edges_cover_all_analysis_passes() -> None:
+    graph = TrackGraph()
+    add_vertices(graph, 2)
+    add_distance_edge(graph, 1, 0, 1, 1)
+
+    result = analyze_dfs(graph, 0)
+
+    # Traversal, weak-component analysis, and cycle analysis each inspect the
+    # two undirected arcs for this graph.
+    assert result.counters.examined_edges == 6
+
