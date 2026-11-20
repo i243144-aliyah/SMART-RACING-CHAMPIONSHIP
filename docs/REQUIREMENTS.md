@@ -21,7 +21,7 @@ matrix summarizes it and does not override it.
 |---|---|---|---|---|---|---|
 | R1-01 | 1 | Submit one correctly named ZIP through Google Classroom; one member submits. | Mandatory | Team / delivery | Final archive checklist and filename inspection | External |
 | R1-02 | 1 | Group has at most three actual members; all contribute, understand implementation, and attend demo/viva. | Mandatory | Team | Contribution record and attendance | External |
-| R1-03 | 1 | Supply functional executable, source, assets, setup/run instructions, report, and experimental results. | Mandatory | Whole project, `README.md`, `docs/`, packaging | Final deliverable audit; R9-31..36 | Planned |
+| R1-03 | 1 | Supply functional executable, source, assets, setup/run instructions, report, and experimental results. | Mandatory | Whole project, `README.md`, `docs/`, packaging | Stage 8 exports complete; final executable/report packaging pending | Partial |
 | R1-04 | 1 | Check archive for missing/corrupt/malicious files and submission errors. | Mandatory | Delivery process | Clean extraction, hashes/import/test/package checks | External |
 | R1-05 | 1 | Do not copy other groups' code; acknowledge permitted third-party libraries/assets. | Mandatory | Team/report | Attribution and source audit | External |
 | R1-06 | 1 | Late work follows only official course policy; no invented exception. | Mandatory | Team | Submission-time check | External |
@@ -29,7 +29,7 @@ matrix summarizes it and does not override it.
 | R1-08 | 1 | Prioritize correct modelling, implementation/integration, complexity analysis, tests, and measurable results; no ML/RL. | Mandatory | Whole project | Architecture/import review, report and test audit | Documented |
 | R1-09 | 1 | Provide 3 playable circuits, >=10 mandatory checkpoints and >=2 shortcuts each. | Mandatory | `data/tracks/`, `generation/validator.py` | `test_all_three_predefined_circuits_validate_and_are_distinct` | Implemented |
 | R1-10 | 1 | Provide 1 human and at least 3 computer racers. | Mandatory | `models/race.py`, `engine/race.py` | four-racer full-race integration | Implemented |
-| R1-11 | 1 | Provide 5 accessible GUI screens, 12 algorithm families, and 5 studies. | Mandatory | `ui/`, `algorithms/`, `experiments/` | five screens/12 families pass; five studies pending | Partial |
+| R1-11 | 1 | Provide 5 accessible GUI screens, 12 algorithm families, and 5 studies. | Mandatory | `ui/`, `algorithms/`, `experiments/` | UI/algorithm suites plus `tests/test_experiments.py`; standard export | Implemented |
 | R1-12 | 1 | Every mandatory algorithm has a functional game role; Algorithm Lab calls the same implementation. | Mandatory | `algorithms/`, `engine/`, `generation/`, `ui/` | production-callable identity and bounded trace tests | Implemented |
 | R2-01 | 2.1 Screen 1 | Main Menu starts Championship, Quick Race, or Algorithm Lab and exposes instructions/settings. | Mandatory | `ui/screens.py` | keyboard/mouse navigation and settings test | Implemented (manual visual pending) |
 | R2-02 | 2.1 Screen 2 | Track Explorer/Route Planner shows graph, reachability, alternative paths, costs, comparisons, using BFS/DFS/Dijkstra/A*. | Mandatory | `ui/screens.py`, algorithms/routing | preset/alternative/planner integration test | Implemented (manual visual pending) |
@@ -90,7 +90,7 @@ matrix summarizes it and does not override it.
 | R5-08 | 5.2 | Route checkpoint-aware legs in order; replan from current state after closure/cost update; never skip remaining checkpoint. | Mandatory | `engine/checkpoints.py`, `engine/routing.py` | out-of-order pass and live-change tests | Implemented |
 | R5-09 | 5.2 | Show distance, estimated time, exact cost, and compare >=2 candidates. | Mandatory | structured route results and future UI | result metrics pass; visual comparison pending | Partial |
 | R5-10 | 5.2 | Test source=target, unreachable, blocked, equal/zero costs, long route, immediate recalculation. | Mandatory | `tests/` | complete routing edge-case suite | Implemented |
-| R5-11 | 5.2 | Export expanded vertices, relaxed edges, heap operations, path cost, runtime; do not require A* fewer expansions always. | Mandatory | counters/results and future experiments | counters/path cost implemented; runtime export pending | Partial |
+| R5-11 | 5.2 | Export expanded vertices, relaxed edges, heap operations, path cost, runtime; do not require A* fewer expansions always. | Mandatory | `algorithms/shortest_paths.py`, `experiments/studies.py` | Experiment 2 raw/summary export and cost-agreement check | Implemented |
 | R5-12 | 5.3 | 0/1 knapsack DP uses explicit integer scalar cost/budget, each item once, stated recurrence/base cases, reconstruction, `O(mB)` behavior. | Mandatory | `algorithms/dp.py` | exhaustive oracle/reconstruction/state-count tests | Implemented |
 | R5-13 | 5.3 | Do not silently conflate fuel/time/nitro; recommendations obey route, capacity, availability, race rules. | Mandatory | `engine/resource_planner.py`, `engine/resources.py` | unavailable/unreachable/fuel/capacity rejection tests | Implemented |
 | R5-14 | 5.3 | Greedy selects by benefit/cost, handles zero costs and deterministic ratio ties, stays feasible, and is not presented as optimal. | Mandatory | `algorithms/greedy.py` | zero/tie/feasibility tests | Implemented |
@@ -118,14 +118,14 @@ matrix summarizes it and does not override it.
 | R6-11 | 6 #11 | Quick Sort is alternate ranking/comparison. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Implemented |
 | R6-12 | 6 #12 | Heap Sort is third ranking implementation. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Implemented |
 | R6-13 | 6 | Report distinguishes assessed algorithms from supporting data structures. | Mandatory | report | report checklist | Planned |
-| R7-01 | 7 general | Use multiple sizes and repeated runs (recommended >=5 after warm-up); consistent runtime conditions; mean and useful median/stddev. | Mandatory + recommended count | `experiments/` | experiment harness metadata/raw-run tests | Planned |
-| R7-02 | 7 general | Same machine/build/interpreter/instances; exclude rendering/I/O/delays; state initialization boundary; correctness outside timing; publish raw data. | Mandatory | `experiments/` | harness review and CSV reproducibility test | Planned |
-| R7-03 | Exp 1 | BFS/DFS: vary V/E sparse/dense; runtime, visited, examined; verify BFS/DFS correctness; discuss `O(V+E)`. | Mandatory | `experiments/experiment_1.py` | experiment-1 dataset/counter/oracle tests | Planned |
-| R7-04 | Exp 2 | Dijkstra/A*: multiple documented graphs; runtime, expanded, relaxed, heap ops, cost; equal optimum; discuss expansion variation. | Mandatory | `experiments/experiment_2.py` | experiment-2 dataset/counter/oracle tests | Planned |
-| R7-05 | Exp 3 | DP/greedy: vary items/budget including supplied and >=2 counterexamples; benefit/items/runtime/state count; exhaustive oracle. | Mandatory | `experiments/experiment_3.py` | experiment-3 dataset/oracle tests | Planned |
-| R7-06 | Exp 4 | Event heap: vary events; insertion/extraction timing/ops; equal key parts, cancellation, expiration; verify tuple order. | Mandatory | `experiments/experiment_4.py` | experiment-4 reference-order tests | Planned |
-| R7-07 | Exp 5 | Sort/top-k: random/sorted/reverse/duplicates, varying n; runtime/comparisons; small k and k near n; common-comparator oracle. | Mandatory | `experiments/experiment_5.py` | experiment-5 cross-method tests | Planned |
-| R7-08 | 7 report format | Every study includes objective, environment, input generation, sizes, procedure, metrics, table/chart, interpretation, limitations, conclusion; separate theory from measurement. | Mandatory | report/`experiments/` | report section checklist | Planned |
+| R7-01 | 7 general | Use multiple sizes and repeated runs (recommended >=5 after warm-up); consistent runtime conditions; mean and useful median/stddev. | Mandatory + recommended count | `experiments/harness.py`, `experiments/output.py` | repetition validation; raw and summary export test | Implemented |
+| R7-02 | 7 general | Same machine/build/interpreter/instances; exclude rendering/I/O/delays; state initialization boundary; correctness outside timing; publish raw data. | Mandatory | `experiments/harness.py`, `experiments/README.md` | setup-boundary test; config/environment/raw CSV exports | Implemented |
+| R7-03 | Exp 1 | BFS/DFS: vary V/E sparse/dense; runtime, visited, examined; verify BFS/DFS correctness; discuss `O(V+E)`. | Mandatory | `experiments/studies.py::experiment_1` | independent BFS-distance and Kahn cycle oracles; export test | Implemented |
+| R7-04 | Exp 2 | Dijkstra/A*: multiple documented graphs; runtime, expanded, relaxed, heap ops, cost; equal optimum; discuss expansion variation. | Mandatory | `experiments/studies.py::experiment_2` | equal-cost precheck across sizes/circuits/presets; export test | Implemented |
+| R7-05 | Exp 3 | DP/greedy: vary items/budget including supplied and >=2 counterexamples; benefit/items/runtime/state count; exhaustive oracle. | Mandatory | `experiments/studies.py::experiment_3` | three strict counterexamples and exhaustive small-instance prechecks | Implemented |
+| R7-06 | Exp 4 | Event heap: vary events; insertion/extraction timing/ops; equal key parts, cancellation, expiration; verify tuple order. | Mandatory | `experiments/studies.py::experiment_4` | tuple-order/cancellation/explicit-expiration prechecks; export test | Implemented |
+| R7-07 | Exp 5 | Sort/top-k: random/sorted/reverse/duplicates, varying n; runtime/comparisons; small k and k near n; common-comparator oracle. | Mandatory | `experiments/studies.py::experiment_5` | all methods checked against complete Merge ranking; export test | Implemented |
+| R7-08 | 7 report format | Every study includes objective, environment, input generation, sizes, procedure, metrics, table/chart, interpretation, limitations, conclusion; separate theory from measurement. | Mandatory | `experiments/output.py`, generated `*_report.md` | artifact/report-section test and standard export | Implemented |
 | R9-01 | 9.1 Graph | Cover singleton, disconnected, cyclic, branching, dead-end, directed, undirected graphs. | Mandatory | `tests/` | graph/DFS/BFS edge-case suite | Implemented |
 | R9-02 | 9.1 Routing | Cover source=target, unreachable, blocked, equal cost, zero weight, live graph changes. | Mandatory | `tests/` | routing/shortest-path suite | Implemented |
 | R9-03 | 9.1 Resources | Cover insufficient fuel, full tank, unavailable station, capacity, zero-cost pickup, infeasible plan. | Mandatory | `tests/test_selection.py`, `tests/test_resources.py` | complete Stage 3 resource edge-case suite | Implemented |
@@ -139,14 +139,14 @@ matrix summarizes it and does not override it.
 | R9-11 | 9.2.5 | Report pseudocode, structures, correctness, complexity. | Mandatory | report | report checklist | Planned |
 | R9-12 | 9.2.6 | Report where each algorithm integrates into gameplay. | Mandatory | report, trace matrix | report checklist | Planned |
 | R9-13 | 9.2.7 | Report testing strategy, cases, results. | Mandatory | report/tests | report checklist | Planned |
-| R9-14 | 9.2.8 | Report all five studies with tables/charts/interpretation. | Mandatory | report/experiments | report checklist | Planned |
+| R9-14 | 9.2.8 | Report all five studies with tables/charts/interpretation. | Mandatory | generated experiment reports; final report | five complete study reports/charts exist; final-report integration pending | Partial |
 | R9-15 | 9.2.9 | Report limitations, completed bonus challenges, future work. | Mandatory | report | report checklist | Planned |
 | R9-16 | 9.2.10 | Report conclusion and references/acknowledgements for permitted assets/libraries. | Mandatory | report | attribution checklist | Planned |
 | R9-17 | 9.3 | Deliver executable game and source. | Mandatory | packaging/whole project | packaged launch + source audit | Planned |
 | R9-18 | 9.3 | Deliver required assets and installation/execution README. | Mandatory | assets, `README.md` | clean-machine setup audit | Skeleton |
 | R9-19 | 9.3 | Deliver technical report PDF. | Mandatory | report | PDF opens/content checklist | Planned |
 | R9-20 | 9.3 | Deliver integrated same-code algorithm visualization. | Mandatory | UI/algorithms | lab/game identity test | Planned |
-| R9-21 | 9.3 | Deliver experimental results and raw result files. | Mandatory | experiments | reproducibility/raw-file audit | Planned |
+| R9-21 | 9.3 | Deliver experimental results and raw result files. | Mandatory | `experiments/results/latest/` | 850-row standard raw export plus summaries/charts/environment | Implemented |
 | R9-22 | 9.3 | Deliver one correctly named ZIP. | Mandatory | team/delivery | archive audit | External |
 | S1-01 | Stage 1 prompt | Required folder/package skeleton, `main.py`, dependencies, `.gitignore`, README, minimal clean-quit Pygame window. | Mandatory for Stage 1 | repository root/packages/UI | `tests/test_smoke.py`, structure/import checks | Skeleton |
 | S1-02 | Stage 1 prompt | Use Python 3.12 environment and record installed versions truthfully. | Mandatory for Stage 1 | `.venv312`, progress report | interpreter/version commands | Skeleton |

@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Stage 7 — five Pygame screens and Algorithm Lab complete; real-display manual checklist pending execution.
+Stage 8 — five reproducible experiments complete; real-display Stage 7 manual checklist remains pending execution.
 
 ## Completed in Stage 1
 
@@ -1104,5 +1104,68 @@ Executed with `.venv312\Scripts\python.exe` (Python 3.12.10, pygame-ce 2.5.8):
 Visual usability, real keyboard feel, mouse hit targets, display scaling and a
 human-completed manual-routing race were **not observed** in this environment.
 They remain unchecked in `docs/MANUAL_PLAYTEST.md`. Automated evidence proves
-reachability and behavior, not subjective visual quality. No Stage 8 work was
-started.
+reachability and behavior, not subjective visual quality.
+
+## Completed in Stage 8 — 20 November 2026
+
+- Added a shared `perf_counter_ns()` harness that enforces at least one untimed
+  warm-up and five measured repetitions. Per-run setup is outside the timed
+  callable; timer units and actual platform clock resolution are distinguished.
+- Added fixed-seed, headless studies using the authoritative BFS/DFS,
+  Dijkstra/A*, DP/greedy, event queue, championship sorts, top-k, cost models,
+  shipped circuits, and total comparator. No rendering or duplicate algorithm
+  implementation is in the benchmark path.
+- Experiment 1 covers 50/100/200/400-vertex graphs at edge factors 2 and 8,
+  with independent minimum-edge and Kahn cycle checks plus component checks.
+- Experiment 2 covers three generated sizes, all three shipped circuits, and
+  all four presets. Every Dijkstra/A* optimal cost pair matched. A* expanded
+  fewer vertices in 115 of 120 measured A* rows; equal/greater cases remain in
+  the data rather than being filtered.
+- Experiment 3 includes the supplied 30-versus-48 example, two additional
+  strict greedy losses, generated 8/16/32/64-item cases, and exhaustive DP
+  verification through 16 items.
+- Experiment 4 covers 100/500/1000/5000 events, equal timestamps/priorities
+  resolved by unique insertion sequence, lazy cancellations, and an explicit
+  scheduled expiration. Insertion includes new-queue construction; extraction
+  prefill is outside timing.
+- Experiment 5 covers 100/500/1000/2500 records in random, sorted, reverse, and
+  duplicate-heavy orders, all three manual sorts, and heap top-k for `k=5` and
+  approximately `0.9n`. Every output matched the common complete ranking.
+- Added raw CSV, grouped mean/median/sample-standard-deviation/min/max CSV,
+  environment/config JSON, Agg-backend PNG chart, and structured Markdown
+  report exports. Every report contains objective, environment, inputs/sizes,
+  procedure, metrics, results/chart, interpretation, theory separation,
+  limitations, and conclusion.
+
+### Stage 8 measured evidence
+
+Command: `.venv312\Scripts\python.exe -m experiments.run_all --profile standard --output experiments/results/latest`
+
+Actual outcome: **5 studies, 850 raw measured rows, 23 exported files**. All
+850 rows have `correct=True`. The recorded environment is CPython 3.12.10 on
+Windows 11 AMD64, QueryPerformanceCounter resolution `1e-7` seconds,
+Matplotlib 3.11.2, Pygame-ce 2.5.8, and pytest 9.2.0. These are detected values,
+not inferred hardware claims.
+
+### Stage 8 measurement limitation found
+
+The underlying custom binary heap has logarithmic push/pop behavior, but
+`EventQueue.insert` currently scans queued events to reject duplicate insertion
+sequences. Therefore measured wrapper insertion is `O(n)` and filling the
+queue is `O(n^2)`, not a pure heap-only `O(n log n)` fill. The Experiment 4
+report states this explicitly; the data is not relabeled as heap-only timing.
+Changing the earlier event-queue implementation was outside Stage 8 scope.
+
+### Stage 8 verification
+
+- Focused experiment tests initially passed: **2 passed in 7.45s**.
+- Final full regression suite after the corrected export: **127 passed in
+  12.58s**.
+- Byte compilation completed with exit code 0 and no diagnostics; `pip check`
+  reported `No broken requirements found.`
+- Standard export completed successfully with the exact configuration in
+  `experiments/results/latest/config.json`.
+- Correctness, summaries, charts, and file writing execute outside measured
+  algorithm calls.
+- Generated result files are ignored by Git intentionally; retain the complete
+  results directory with a submission to preserve measured evidence.

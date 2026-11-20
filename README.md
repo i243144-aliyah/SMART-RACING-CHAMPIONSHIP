@@ -2,13 +2,14 @@
 
 Smart Racing Championship is a Python 3.12, Pygame-based university Design
 and Analysis of Algorithms project. This repository is currently at **Stage
-7**: the requirements/architecture foundation, graph and route models, BFS,
+8**: the requirements/architecture foundation, graph and route models, BFS,
 DFS, Dijkstra, A*, 0/1 Knapsack, greedy selection, Kruskal MST, constrained
 backtracking, checkpoint-aware routing, fuel/nitro rules, deterministic event
 handling, three validated predefined circuits, a deterministic four-racer
 headless simulation, championship scoring, manual Merge/Quick/Heap Sort,
-heap-based top-k standings, and five integrated Pygame screens are present.
-Experiments, the report, and packaging remain later-stage work.
+heap-based top-k standings, five integrated Pygame screens, and all five
+reproducible experimental studies are present. Final report assembly and
+packaging remain later-stage work.
 
 ## Requirements
 
@@ -43,6 +44,17 @@ P to pause, and the displayed number keys/click targets for route choices.
 python -m pytest
 ```
 
+## Experiments
+
+```powershell
+.venv312\Scripts\python.exe -m experiments.run_all --profile standard --output experiments/results/latest
+```
+
+The runner uses a fixed seed, one untimed warm-up, five measured runs, separate
+correctness checks, and exports raw CSV, statistical summaries, environment
+metadata, per-study reports, and offline PNG charts. See
+`experiments/README.md` for timing boundaries and the smaller smoke profile.
+
 Automated UI tests use SDL's dummy video driver and exercise all five screens,
 navigation, a complete race, dynamic effects, Lab traces, and standings. They
 do not prove visual usability. For real-display verification, follow
@@ -62,4 +74,4 @@ do not prove visual usability. For real-display verification, follow
 
 The authoritative requirements are in `PROJECT_REQUIREMENTS.md`. See
 `docs/REQUIREMENTS.md` for traceability and `docs/DECISIONS.md` for choices
-that must be frozen before later implementation and experiments.
+that govern implemented behavior and reproducibility.

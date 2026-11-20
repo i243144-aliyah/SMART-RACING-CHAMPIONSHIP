@@ -392,3 +392,19 @@ loaded tracks return actionable validation errors.
 - Experiments separate correctness from timed runs, omit I/O/rendering/delays,
   publish raw data, and record environment and initialization boundaries.
 
+## Stage 8 experiment pipeline
+
+`experiments.studies` creates fixed-seed inputs and performs independent or
+cross-implementation correctness checks before calling `experiments.harness`.
+The harness executes setup outside the timer, discards warm-ups, and records
+each `perf_counter_ns()` duration. `experiments.output` then performs all file
+I/O, statistics, report generation, and Agg-backend chart rendering after the
+timed work. Gameplay and assessed algorithm modules are imported directly;
+there are no benchmark-only copies of the algorithms.
+
+The standard profile covers multiple graph/item/event/record sizes and every
+required data distribution. Environment and configuration JSON accompany raw
+CSV, grouped mean/median/sample-standard-deviation CSV, PNG charts, and one
+structured Markdown report per study. Timer resolution is recorded separately
+from its nanosecond timestamp unit.
+
