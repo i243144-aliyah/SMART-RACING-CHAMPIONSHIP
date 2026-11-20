@@ -8,6 +8,7 @@ from algorithms.selection import (
     ordered_unique_items,
     validate_capacity,
 )
+from algorithms.common import TraceSink, TraceStep
 
 
 def _comes_before(left: SelectionItem, right: SelectionItem) -> bool:
@@ -35,7 +36,10 @@ def _ratio_order(items: tuple[SelectionItem, ...]) -> tuple[SelectionItem, ...]:
 
 
 def greedy_select(
-    items: tuple[SelectionItem, ...], capacity: int
+    items: tuple[SelectionItem, ...],
+    capacity: int,
+    *,
+    trace: TraceSink | None = None,
 ) -> SelectionResult:
     """Select feasible items by decreasing benefit/cost ratio.
 
@@ -58,6 +62,19 @@ def greedy_select(
         if used + item.cost <= capacity:
             selected.append(item)
             used += item.cost
+            action = "select"
+        else:
+            action = "skip"
+        if trace is not None:
+            trace.record(
+                TraceStep(
+                    "greedy_ratio",
+                    action,
+                    vertex_id=item.id,
+                    frontier=tuple(chosen.id for chosen in selected),
+                    value=float(used),
+                )
+            )
     return SelectionResult(
         algorithm="greedy_ratio",
         capacity=capacity,

@@ -6,6 +6,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Generic, TypeVar
 
+from algorithms.common import TraceSink, TraceStep
+
 
 ItemT = TypeVar("ItemT")
 Comparator = Callable[[ItemT, ItemT], int]
@@ -27,9 +29,18 @@ class _Counter(Generic[ItemT]):
         return self.compare_function(left, right)
 
 
+def _trace_order(items: list[ItemT]) -> tuple[int, ...]:
+    return tuple(
+        int(getattr(item, "racer_id", index))
+        for index, item in enumerate(items)
+    )
+
+
 def merge_sort(
     values: Sequence[ItemT],
     compare: Comparator[ItemT],
+    *,
+    trace: TraceSink | None = None,
 ) -> SortResult[ItemT]:
     """Stable ``O(n log n)`` sort using ``O(n)`` merge storage."""
     counter = _Counter(compare)
@@ -56,6 +67,15 @@ def merge_sort(
         while right_index < len(right):
             merged.append(right[right_index])
             right_index += 1
+        if trace is not None:
+            trace.record(
+                TraceStep(
+                    "merge_sort",
+                    "merge",
+                    frontier=_trace_order(merged),
+                    value=float(counter.count),
+                )
+            )
         return merged
 
     result = divide(list(values))
@@ -65,6 +85,8 @@ def merge_sort(
 def quick_sort(
     values: Sequence[ItemT],
     compare: Comparator[ItemT],
+    *,
+    trace: TraceSink | None = None,
 ) -> SortResult[ItemT]:
     """Median-of-three, in-place three-way Quick Sort.
 
@@ -102,6 +124,15 @@ def quick_sort(
                 upper -= 1
             else:
                 index += 1
+        if trace is not None:
+            trace.record(
+                TraceStep(
+                    "quick_sort",
+                    f"partition[{low}:{high}]",
+                    frontier=_trace_order(items),
+                    value=float(counter.count),
+                )
+            )
         return lower, upper
 
     def sort_range(low: int, high: int) -> None:
@@ -118,6 +149,8 @@ def quick_sort(
 def heap_sort(
     values: Sequence[ItemT],
     compare: Comparator[ItemT],
+    *,
+    trace: TraceSink | None = None,
 ) -> SortResult[ItemT]:
     """In-place ``O(n log n)`` Heap Sort with ``O(1)`` auxiliary heap state."""
     items = list(values)
@@ -135,11 +168,32 @@ def heap_sort(
             if counter.compare(items[worse], items[root]) <= 0:
                 return
             items[root], items[worse] = items[worse], items[root]
+            if trace is not None:
+                trace.record(
+                    TraceStep(
+                        "heap_sort",
+                        "sift_swap",
+                        vertex_id=root,
+                        neighbor_id=worse,
+                        frontier=_trace_order(items),
+                        value=float(counter.count),
+                    )
+                )
             root = worse
 
     for root in range(len(items) // 2 - 1, -1, -1):
         sift_down(root, len(items))
     for end in range(len(items) - 1, 0, -1):
         items[0], items[end] = items[end], items[0]
+        if trace is not None:
+            trace.record(
+                TraceStep(
+                    "heap_sort",
+                    "extract_max",
+                    vertex_id=end,
+                    frontier=_trace_order(items),
+                    value=float(counter.count),
+                )
+            )
         sift_down(0, end)
     return SortResult(tuple(items), counter.count)

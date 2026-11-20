@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from algorithms.heap import BinaryMinHeap
+from algorithms.common import TraceSink, TraceStep
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,7 +86,10 @@ def _road_heap(roads: tuple[CandidateRoad, ...]) -> BinaryMinHeap[CandidateRoad]
 
 
 def kruskal_mst(
-    vertex_ids: tuple[int, ...], roads: tuple[CandidateRoad, ...]
+    vertex_ids: tuple[int, ...],
+    roads: tuple[CandidateRoad, ...],
+    *,
+    trace: TraceSink | None = None,
 ) -> MSTResult:
     """Return an MST when connected, otherwise an explicit minimum forest.
 
@@ -108,10 +112,23 @@ def kruskal_mst(
     while road_heap:
         _key, road = road_heap.pop()
         examined += 1
-        if union_find.union(road.from_id, road.to_id):
+        accepted = union_find.union(road.from_id, road.to_id)
+        if accepted:
             selected.append(road)
-            if len(selected) == len(vertex_ids) - 1:
-                break
+        if trace is not None:
+            trace.record(
+                TraceStep(
+                    "kruskal",
+                    "accept" if accepted else "reject_cycle",
+                    vertex_id=road.from_id,
+                    neighbor_id=road.to_id,
+                    edge_id=road.id,
+                    frontier=tuple(edge.id for edge in selected),
+                    value=float(road.weight),
+                )
+            )
+        if len(selected) == len(vertex_ids) - 1:
+            break
     return MSTResult(
         connected=union_find.components == 1,
         edges=tuple(selected),

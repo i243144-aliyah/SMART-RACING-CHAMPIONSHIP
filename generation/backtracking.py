@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from random import Random
 
 from models.graph import TrackGraph, VertexType
+from algorithms.common import TraceSink, TraceStep
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,7 @@ def place_roles(
     spacing_rules: tuple[SpacingRule, ...] = (),
     seed: int,
     max_nodes: int = 50_000,
+    trace: TraceSink | None = None,
 ) -> BacktrackingResult:
     """Place roles with uniqueness, degree, spacing, and forward-check pruning.
 
@@ -149,7 +151,20 @@ def place_roles(
                 limit_hit = True
                 return False
             explored += 1
+            if trace is not None:
+                trace.record(
+                    TraceStep(
+                        "backtracking",
+                        "try",
+                        vertex_id=vertex_id,
+                        value=float(index),
+                    )
+                )
             if not valid(request, vertex_id):
+                if trace is not None:
+                    trace.record(
+                        TraceStep("backtracking", "prune", vertex_id=vertex_id)
+                    )
                 continue
             assignment = PlacementAssignment(
                 request.key,
@@ -159,10 +174,28 @@ def place_roles(
             )
             assignments.append(assignment)
             used.add(vertex_id)
+            if trace is not None:
+                trace.record(
+                    TraceStep(
+                        "backtracking",
+                        "place",
+                        vertex_id=vertex_id,
+                        frontier=tuple(item.vertex_id for item in assignments),
+                    )
+                )
             if forward_possible(index + 1) and search(index + 1):
                 return True
             used.remove(vertex_id)
             assignments.pop()
+            if trace is not None:
+                trace.record(
+                    TraceStep(
+                        "backtracking",
+                        "backtrack",
+                        vertex_id=vertex_id,
+                        frontier=tuple(item.vertex_id for item in assignments),
+                    )
+                )
         return False
 
     success = search(0)

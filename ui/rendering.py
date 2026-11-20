@@ -6,7 +6,7 @@ from math import atan2, cos, sin
 
 import pygame
 
-from models.graph import EdgeStatus, TrackGraph, VertexType
+from models.graph import Edge, EdgeStatus, TrackGraph, VertexType
 from models.race import RacerSnapshot
 from ui.theme import ACCENT, ACCENT_2, DANGER, GOOD, MUTED, TEXT, WARNING, text
 
@@ -70,24 +70,29 @@ def draw_graph(
     font: pygame.font.Font,
     *,
     highlighted_edges: tuple[int, ...] = (),
+    secondary_edges: tuple[int, ...] = (),
     highlighted_vertices: tuple[int, ...] = (),
 ) -> GraphView:
     view = GraphView(graph, rect)
     highlighted_edge_set = set(highlighted_edges)
+    secondary_edge_set = set(secondary_edges)
     highlighted_vertex_set = set(highlighted_vertices)
     for edge in graph.edges():
         start = view.point(edge.from_id)
         end = view.point(edge.to_id)
         if edge.id in highlighted_edge_set:
             color, width = ACCENT, 5
-        elif edge.status is EdgeStatus.BLOCKED:
-            color, width = DANGER, 4
-        elif edge.status is EdgeStatus.RESTRICTED or edge.speed_cap is not None:
-            color, width = WARNING, 4
-        elif edge.is_shortcut:
-            color, width = (192, 132, 252), 3
+        elif edge.id in secondary_edge_set:
+            color, width = (244, 114, 182), 5
         else:
-            color, width = (84, 103, 128), 3
+            state = edge_visual_state(edge)
+            color, width = {
+                "blocked": (DANGER, 4),
+                "restricted": (WARNING, 4),
+                "oil": ((244, 114, 182), 5),
+                "shortcut": ((192, 132, 252), 3),
+                "open": ((84, 103, 128), 3),
+            }[state]
         pygame.draw.line(surface, color, start, end, width)
         if edge.directed:
             _draw_arrow(surface, start, end, color)
@@ -111,6 +116,19 @@ def draw_graph(
         )
         text(surface, font, label, (int(point.x), int(point.y - 16)), anchor="midbottom")
     return view
+
+
+def edge_visual_state(edge: Edge) -> str:
+    """Return the explicit renderer state used by legends and tests."""
+    if edge.status is EdgeStatus.BLOCKED:
+        return "blocked"
+    if edge.status is EdgeStatus.RESTRICTED or edge.speed_cap is not None:
+        return "restricted"
+    if edge.difficulty_modifier > 0:
+        return "oil"
+    if edge.is_shortcut:
+        return "shortcut"
+    return "open"
 
 
 def draw_racers(

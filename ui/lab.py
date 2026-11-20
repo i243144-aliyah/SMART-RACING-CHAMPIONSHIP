@@ -213,11 +213,9 @@ class AlgorithmLabController:
 
     def _selection_run(self, dynamic: bool) -> LabRun:
         function = knapsack_01 if dynamic else greedy_select
-        result = function(self._items(), 10)
-        frames = tuple(
-            f"Select {item.label}: cost {item.cost}, benefit {item.benefit}"
-            for item in result.selected_items
-        ) or ("No items selected",)
+        collector = TraceCollector()
+        result = function(self._items(), 10, trace=collector)
+        frames = _bounded_trace_frames(collector)
         return LabRun(
             frames=(*frames, f"Final benefit {result.total_benefit}"),
             counters=(("states/examined", result.state_count),),
@@ -240,16 +238,15 @@ class AlgorithmLabController:
             PlacementRequest("lab_fuel", VertexType.FUEL_STATION, candidates),
             PlacementRequest("lab_nitro", VertexType.NITRO_PICKUP, candidates),
         )
+        collector = TraceCollector()
         result = place_roles(
             self.circuit.graph,
             requests,
             seed=self.circuit.construction_seed,
             max_nodes=200,
+            trace=collector,
         )
-        frames = tuple(
-            f"Place {assignment.key} at vertex {assignment.vertex_id}"
-            for assignment in result.assignments
-        ) or (result.failure_reason or "No placement",)
+        frames = _bounded_trace_frames(collector)
         return LabRun(
             frames=(*frames, f"success={result.success}"),
             counters=(("explored", result.explored_nodes), ("pruned", result.pruned_branches)),
@@ -262,11 +259,11 @@ class AlgorithmLabController:
             CandidateRoad(edge.id, edge.from_id, edge.to_id, edge.distance)
             for edge in self.circuit.graph.edges()
         )
-        result = kruskal_mst(self.circuit.graph.vertex_ids(), roads)
-        frames = tuple(
-            f"Accept edge {edge.id}: {edge.from_id}-{edge.to_id} (w={edge.weight:.1f})"
-            for edge in result.edges
+        collector = TraceCollector()
+        result = kruskal_mst(
+            self.circuit.graph.vertex_ids(), roads, trace=collector
         )
+        frames = _bounded_trace_frames(collector)
         return LabRun(
             frames=(*frames, f"MST total weight {result.total_weight:.1f}"),
             counters=(("examined", result.examined_edges), ("components", result.component_count)),
@@ -276,15 +273,23 @@ class AlgorithmLabController:
 
     def _run_event_heap(self) -> LabRun:
         queue = EventQueue()
+        frames: list[str] = []
         queue.schedule(1, EventType.OIL_SPILL, 5, 0, magnitude=1)
+        frames.append(f"Insert oil spill; heap size={len(queue)}")
         queue.schedule(2, EventType.ROAD_BLOCKAGE, 5, 0)
+        frames.append(f"Insert blockage; heap size={len(queue)}")
         queue.schedule(3, EventType.NITRO_BOOSTER, 3, 0, enabled=True)
-        extracted = tuple(queue.extract() for _ in range(3))
-        frames = tuple(
-            f"Extract {event.type.value}: key={event.key}" for event in extracted
-        )
+        frames.append(f"Insert booster; root={queue.peek().event_id}")
+        extracted_list = []
+        while queue:
+            event = queue.extract()
+            extracted_list.append(event)
+            frames.append(
+                f"Extract {event.type.value}: key={event.key}; remaining={len(queue)}"
+            )
+        extracted = tuple(extracted_list)
         return LabRun(
-            frames=(*frames, "Event heap empty"),
+            frames=(*tuple(frames), "Event heap empty"),
             counters=(("insertions", 3), ("extractions", 3)),
             result=f"order={tuple(event.event_id for event in extracted)}",
         )
@@ -305,11 +310,13 @@ class AlgorithmLabController:
         )
 
     def _sort_run(self, function: object) -> LabRun:
-        result = function(self._standings(), compare_championship_standings)  # type: ignore[operator]
-        frames = tuple(
-            f"Rank {index + 1}: {standing.racer_name} ({standing.points} pts)"
-            for index, standing in enumerate(result.items)
+        collector = TraceCollector()
+        result = function(  # type: ignore[operator]
+            self._standings(),
+            compare_championship_standings,
+            trace=collector,
         )
+        frames = _bounded_trace_frames(collector)
         return LabRun(
             frames=(*frames, "Ranking complete"),
             counters=(("comparisons", result.comparisons),),
@@ -339,3 +346,12 @@ def _format_trace(step: TraceStep) -> str:
     if step.frontier:
         parts.append(f"frontier={step.frontier[:8]}")
     return " | ".join(parts)
+
+
+def _bounded_trace_frames(collector: TraceCollector) -> tuple[str, ...]:
+    frames = tuple(
+        _format_trace(step) for step in collector.snapshot()[:MAX_TRACE_STEPS]
+    )
+    if len(collector.steps) > MAX_TRACE_STEPS:
+        frames = (*frames, f"Trace capped at {MAX_TRACE_STEPS} steps")
+    return frames or ("No intermediate trace steps",)

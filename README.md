@@ -2,13 +2,13 @@
 
 Smart Racing Championship is a Python 3.12, Pygame-based university Design
 and Analysis of Algorithms project. This repository is currently at **Stage
-6**: the requirements/architecture foundation, graph and route models, BFS,
+7**: the requirements/architecture foundation, graph and route models, BFS,
 DFS, Dijkstra, A*, 0/1 Knapsack, greedy selection, Kruskal MST, constrained
 backtracking, checkpoint-aware routing, fuel/nitro rules, deterministic event
 handling, three validated predefined circuits, a deterministic four-racer
 headless simulation, championship scoring, manual Merge/Quick/Heap Sort,
-heap-based top-k standings, and a minimal clean-quit window are present.
-Experiments and the five-screen GUI are intentionally not implemented yet.
+heap-based top-k standings, and five integrated Pygame screens are present.
+Experiments, the report, and packaging remain later-stage work.
 
 ## Requirements
 
@@ -32,8 +32,10 @@ If `python3.12` is not on `PATH`, substitute the local Python 3.12 executable.
 python main.py
 ```
 
-Close the window using its close button. The current screen is only a launch
-shell; it is not evidence that full gameplay is implemented.
+Use Tab/up/down and Enter/Space for button navigation, or use the mouse. The
+Main Menu provides Quick Race, Championship, Algorithm Lab, Dashboard, and
+Instructions/Settings. In a race use N for nitro, R to replan, F to refuel,
+P to pause, and the displayed number keys/click targets for route choices.
 
 ## Test
 
@@ -41,10 +43,10 @@ shell; it is not evidence that full gameplay is implemented.
 python -m pytest
 ```
 
-The GUI smoke test uses SDL's dummy video driver and exercises the same
-initialization, one-frame render, and cleanup path as a normal launch. For a
-manual display check, run `python main.py`, confirm that a 960x540 window with
-the project title appears, and close it using the window close button.
+Automated UI tests use SDL's dummy video driver and exercise all five screens,
+navigation, a complete race, dynamic effects, Lab traces, and standings. They
+do not prove visual usability. For real-display verification, follow
+`docs/MANUAL_PLAYTEST.md`; its boxes remain unchecked until actually observed.
 
 ## Repository layout
 

@@ -334,6 +334,37 @@ The five screens share model/engine services:
 
 Screen transitions do not duplicate or mutate championship rules.
 
+### Stage 7 presentation implementation
+
+- `ui.app` owns the 60-FPS render/event loop only. It passes elapsed frame time
+  into the selected presenter; `RaceEngine` retains the authoritative rational
+  fixed-step accumulator.
+- `ui.screens.ScreenManager` owns navigation and presentation session choices
+  (selected circuit, two/three laps, manual/automatic human routing). Screens
+  read snapshots and submit commands; they do not edit graph/racer truth.
+- `ui.rendering` scales logical circuit coordinates into panels and draws only
+  original vector primitives. A shared edge-state classifier makes blocked,
+  restricted, oil-affected, shortcut and open states explicit and testable.
+- Track Explorer invokes production BFS, DFS, Dijkstra, A* and checkpoint
+  routing. It displays exact metrics/costs for all presets and overlays a
+  bounded selectable DFS alternative without recomputing an algorithm in UI.
+- Racing displays interpolated snapshot positions and a numbered/clickable
+  list built from the same legal neighbor tuple consumed by route commands.
+  Event feedback resolves schedule IDs to type/target descriptions.
+- `ui.lab.AlgorithmLabController` registers the production callable/class for
+  each of the 12 families. Optional trace sinks were added to DP, greedy,
+  backtracking, Kruskal and the three sorts; the no-trace gameplay/generation
+  path is unchanged. UI buffers at most 240 trace frames and advances at most
+  eight frames per render update.
+- Dashboard reads `Championship.race_history`, standings and top-k directly and
+  offers all three production sorting methods. No ranking logic exists in UI.
+
+Stage 7 screen work per render frame is `O(V+E+R+L)`, where `L` is the bounded
+amount of visible text/trace state. Route/planner recomputation remains the
+documented graph-search cost and occurs only on explicit selection changes.
+Small Lab fixtures execute synchronously with explicit trace/node bounds; trace
+playback itself is bounded independently of render FPS.
+
 ## Persistence and validation
 
 Track input is proposed as versioned UTF-8 JSON and experiment output as CSV.

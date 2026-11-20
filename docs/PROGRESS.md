@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Stage 6 — championship ranking and top-k complete.
+Stage 7 — five Pygame screens and Algorithm Lab complete; real-display manual checklist pending execution.
 
 ## Completed in Stage 1
 
@@ -104,6 +104,29 @@ Stage 6 — championship ranking and top-k complete.
 - Added independent built-in-sort oracle tests for random, sorted, reverse,
   duplicate-heavy, empty, singleton, exact-tie and final-ID cases, plus
   synthetic and real headless three-race championship integration.
+
+## Completed in Stage 7
+
+- Replaced the launch shell with a five-screen Pygame-ce manager: Main Menu,
+  Track Explorer/Route Planner, Racing, Algorithm Lab, and Championship
+  Dashboard, with shared high-contrast layout and keyboard/mouse controls.
+- Added instructions/settings for two/three laps and manual/automatic human
+  routing, plus clean navigation and exit.
+- Added scaled vector circuit rendering, selectable source/destination and DFS
+  alternatives, BFS reachability, Dijkstra/A* results, exact route metrics and
+  all four cost presets.
+- Added interpolated four-car race rendering, resource/lap/checkpoint/timing
+  state, descriptive event feedback, distinct blocked/restricted/oil/shortcut
+  styles, and numbered/clickable legal route choices.
+- Added bounded Algorithm Lab playback for all 12 families using registered
+  production callables. Optional trace sinks now expose real DP, greedy,
+  backtracking, Kruskal and sorting intermediate states without changing their
+  no-trace gameplay/generation paths.
+- Added per-race Dashboard history, all three ranking methods, top-k controls,
+  aggregate statistics and champion display.
+- Added dummy-driver navigation/flow tests and an explicit real-display manual
+  checklist. The checklist remains honestly unchecked; visual usability has
+  not been manually observed in this environment.
 
 ## Stage 6 verification — 19 November 2026
 
@@ -374,10 +397,10 @@ rejection.
 
 ## Pending by design
 
-- Five full screens, experiments, report, packaging, and final deliverables
-  belong to later explicitly requested stages.
-- Pygame input/rendering is not connected yet; it must consume the Stage 5
-  command/snapshot interface rather than owning simulation state.
+- Experiments, report, packaging, and final deliverables belong to later
+  explicitly requested stages.
+- Real-display Stage 7 usability remains unverified until
+  `docs/MANUAL_PLAYTEST.md` is executed; dummy-driver behavior is covered.
 - The polished user-facing automatic circuit generator remains an unselected
   Section 8 bonus. Mandatory MST and backtracking already have real roles in
   constructing the three predefined circuits.
@@ -385,13 +408,14 @@ rejection.
   fulfilled by the integrated 0/1 Knapsack implementation.
 - Real circuit-specific normalization references and numeric cost choices must
   be frozen before experiments; Stage 2 uses the documented defaults.
-- Route results expose authoritative metrics/costs, but visual route comparison
-  remains a later UI stage.
+- Route results and exact optimized metrics are integrated into the visual
+  planner; circuit-specific numeric tuning still belongs before experiments.
 
 ## Blockers
 
-- All independent Stage 4 and Stage 5 review findings remain corrected and
-  regression-tested.
+- All independent Stage 4 through Stage 7 review findings are corrected and
+  regression-tested; real-display checklist execution is the remaining Stage 7
+  verification activity, not a claimed pass.
 - Later stages remain gated on a new prompt and the remaining approval-required
   choices in `docs/DECISIONS.md`.
 
@@ -1041,3 +1065,44 @@ REV7-01 and REV7-02 fail explicit testing/Lab requirements; REV7-03 through
 REV7-06 leave required screen information or controls incomplete. REV7-07 is
 stale traceability, and REV7-08 needs a requirement decision. No later-stage
 feature was started, and no visual-usability claim is made.
+
+## Stage 7 audit resolution — 20 November 2026
+
+All eight Stage 7 code/documentation findings are resolved. The review above
+remains the historical defect record; this section supersedes its former
+“not acceptance-complete” conclusion for automated behavior. Real-display
+manual observation remains explicitly pending rather than being claimed.
+
+| Finding | Resolution and regression evidence |
+|---|---|
+| REV7-01 | Added `tests/test_ui.py` with all-five registration/draw/navigation, settings, planner, full race, dynamic oil, Lab, Dashboard and quit coverage. Added `docs/MANUAL_PLAYTEST.md`; every real-display box remains unchecked until observed. |
+| REV7-02 | Added optional production trace sinks to DP, greedy, backtracking, Kruskal and all three sorts. Lab frames now replay actual state transitions; graph algorithms retain their existing traces and event heap frames record each real insert/extract. Trace buffers remain capped at 240 and playback at eight steps per render update. |
+| REV7-03 | Track Explorer now cycles bounded DFS alternatives, displays the actual vertex sequence and exact scalar cost, and overlays the chosen alternative in pink beside the optimized route. |
+| REV7-04 | Racing now shows numbered/clickable outgoing roads with edge ID, destination, state, shortcut flag and effective scalar cost from the same legal neighbor tuple used by commands. |
+| REV7-05 | Oil-modified edges have a distinct tested renderer state/color; event feedback resolves IDs to event type/target and the race legend lists blocked, restricted and oil edges. |
+| REV7-06 | Dashboard now pages through `Championship.race_history` and shows each position, finish/unfinished state, fastest lap and awarded points alongside aggregate standings/statistics/top-k/champion. |
+| REV7-07 | README, architecture, decisions, requirements and progress now describe the implemented Stage 7 UI, mappings, verification and honest manual limitation. |
+| REV7-08 | Main Menu now exposes an accessible Instructions/Settings panel for two/three laps and manual/automatic human routing; settings are validated through `RaceConfig` when the next engine is created. |
+
+### Stage 7 post-fix verification
+
+Executed with `.venv312\Scripts\python.exe` (Python 3.12.10, pygame-ce 2.5.8):
+
+| Check | Actual result |
+|---|---|
+| Focused UI plus affected algorithm/regression suites | **62 passed in 7.62s** |
+| Full regression suite | **125 passed in 8.18s** |
+| Five-screen dummy-driver draw | Main, Explorer, Racing, Lab and Dashboard all drew without exception |
+| Complete UI-managed Quick Race | Complete; authoritative result recorded and Dashboard history available |
+| Lab production traces | All 12 entries execute; trace frame counts are bounded (3–46 in the shipped fixture) and sorting outputs agree |
+| Byte compilation | Exit code 0, no diagnostics |
+| `pip check` | `No broken requirements found.` |
+| Dependency/source audit | No Pygame imports in algorithms/models/engine/generation; no `heapq`, `sorted()`, or `.sort()` substitution in production assessed modules |
+
+### Remaining manual limitation
+
+Visual usability, real keyboard feel, mouse hit targets, display scaling and a
+human-completed manual-routing race were **not observed** in this environment.
+They remain unchecked in `docs/MANUAL_PLAYTEST.md`. Automated evidence proves
+reachability and behavior, not subjective visual quality. No Stage 8 work was
+started.

@@ -8,10 +8,14 @@ from algorithms.selection import (
     ordered_unique_items,
     validate_capacity,
 )
+from algorithms.common import TraceSink, TraceStep
 
 
 def knapsack_01(
-    items: tuple[SelectionItem, ...], capacity: int
+    items: tuple[SelectionItem, ...],
+    capacity: int,
+    *,
+    trace: TraceSink | None = None,
 ) -> SelectionResult:
     """Solve 0/1 Knapsack exactly using the Section 5.3 recurrence.
 
@@ -45,6 +49,16 @@ def knapsack_01(
                 if included > excluded:
                     current[budget] = included
                     take[item_index][budget] = True
+            if trace is not None:
+                trace.record(
+                    TraceStep(
+                        "knapsack_dp",
+                        "take" if take[item_index][budget] else "exclude",
+                        vertex_id=item.id,
+                        neighbor_id=budget,
+                        value=float(current[budget]),
+                    )
+                )
 
     selected_reversed: list[SelectionItem] = []
     remaining = capacity
@@ -55,6 +69,15 @@ def knapsack_01(
             remaining -= item.cost
     selected_reversed.reverse()
     selected = tuple(selected_reversed)
+    if trace is not None:
+        trace.record(
+            TraceStep(
+                "knapsack_dp",
+                "reconstruct",
+                frontier=tuple(item.id for item in selected),
+                value=float(table[item_count][capacity]),
+            )
+        )
     return SelectionResult(
         algorithm="dynamic_programming",
         capacity=capacity,
