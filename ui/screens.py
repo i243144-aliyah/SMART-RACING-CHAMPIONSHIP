@@ -1,0 +1,699 @@
+"""Five accessible Pygame screens backed by authoritative project services."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+import pygame
+
+from algorithms.bfs import bfs
+from algorithms.dfs import analyze_dfs
+from algorithms.shortest_paths import a_star, dijkstra
+from data.tracks import load_predefined_circuits
+from engine.championship import Championship
+from engine.race import RaceEngine
+from engine.routing import plan_checkpoint_route
+from models.costs import CostModel, CostPreset
+from models.graph import EdgeStatus, VertexType
+from models.race import RaceCommandType, RaceConfig
+from ui.lab import AlgorithmLabController, LAB_ALGORITHMS
+from ui.rendering import CAR_COLORS, draw_graph, draw_racers
+from ui.theme import (
+    ACCENT,
+    ACCENT_2,
+    BACKGROUND,
+    DANGER,
+    GOOD,
+    MUTED,
+    TEXT,
+    WARNING,
+    Fonts,
+    panel,
+    text,
+    wrap_lines,
+)
+from ui.widgets import Button, draw_focus_help
+
+
+class ScreenID(str, Enum):
+    MAIN_MENU = "main_menu"
+    TRACK_EXPLORER = "track_explorer"
+    RACING = "racing"
+    ALGORITHM_LAB = "algorithm_lab"
+    CHAMPIONSHIP = "championship"
+
+
+class BaseScreen:
+    title = ""
+
+    def __init__(self, manager: ScreenManager) -> None:
+        self.manager = manager
+        self.buttons: list[Button] = []
+        self.focus_index = 0
+
+    def on_enter(self) -> None:
+        self.focus_index = 0
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_TAB or event.key == pygame.K_DOWN:
+                self._move_focus(1)
+            elif event.key == pygame.K_UP:
+                self._move_focus(-1)
+            elif event.key in {pygame.K_RETURN, pygame.K_SPACE} and self.buttons:
+                self.activate(self.buttons[self.focus_index].action)
+            elif event.key == pygame.K_ESCAPE:
+                self.manager.switch(ScreenID.MAIN_MENU)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for index, button in enumerate(self.buttons):
+                if button.contains(event.pos):
+                    self.focus_index = index
+                    self.activate(button.action)
+                    return
+
+    def _move_focus(self, delta: int) -> None:
+        if not self.buttons:
+            return
+        for _ in range(len(self.buttons)):
+            self.focus_index = (self.focus_index + delta) % len(self.buttons)
+            if self.buttons[self.focus_index].enabled:
+                return
+
+    def activate(self, action: str) -> None:
+        del action
+
+    def update(self, seconds: float) -> None:
+        del seconds
+
+    def draw(self, surface: pygame.Surface) -> None:
+        surface.fill(BACKGROUND)
+        text(surface, self.manager.fonts.title, self.title, (20, 16), color=ACCENT)
+        text(
+            surface,
+            self.manager.fonts.small,
+            "Smart Racing Championship",
+            (surface.get_width() - 20, 24),
+            color=MUTED,
+            anchor="topright",
+        )
+        for index, button in enumerate(self.buttons):
+            button.draw(
+                surface,
+                self.manager.fonts.body,
+                focused=index == self.focus_index,
+            )
+
+
+class MainMenuScreen(BaseScreen):
+    title = "Smart Racing Championship"
+
+    def __init__(self, manager: ScreenManager) -> None:
+        super().__init__(manager)
+        center = manager.surface.get_width() // 2
+        self.buttons = [
+            Button(pygame.Rect(center - 180, 210, 360, 52), "Quick Race", "quick"),
+            Button(pygame.Rect(center - 180, 274, 360, 52), "Championship", "championship"),
+            Button(pygame.Rect(center - 180, 338, 360, 52), "Algorithm Lab", "lab"),
+            Button(pygame.Rect(center - 180, 402, 360, 52), "Standings Dashboard", "dashboard"),
+            Button(pygame.Rect(center - 180, 466, 360, 52), "Quit", "quit"),
+        ]
+
+    def activate(self, action: str) -> None:
+        if action == "quick":
+            self.manager.begin_quick_race()
+        elif action == "championship":
+            self.manager.begin_championship()
+        elif action == "lab":
+            self.manager.switch(ScreenID.ALGORITHM_LAB)
+        elif action == "dashboard":
+            self.manager.switch(ScreenID.CHAMPIONSHIP)
+        elif action == "quit":
+            self.manager.running = False
+
+    def draw(self, surface: pygame.Surface) -> None:
+        super().draw(surface)
+        text(
+            surface,
+            self.manager.fonts.heading,
+            "Plan routes. Manage resources. Race deterministic rivals.",
+            (surface.get_width() // 2, 115),
+            anchor="center",
+        )
+        text(
+            surface,
+            self.manager.fonts.body,
+            "Keyboard: arrows/Tab move focus, Enter activates, Escape returns. Mouse is also supported.",
+            (surface.get_width() // 2, 158),
+            color=MUTED,
+            anchor="center",
+        )
+        draw_focus_help(surface, self.manager.fonts.small, "High-contrast vector interface • No external assets")
+
+
+class TrackExplorerScreen(BaseScreen):
+    title = "Track Explorer / Route Planner"
+
+    def __init__(self, manager: ScreenManager) -> None:
+        super().__init__(manager)
+        width = manager.surface.get_width()
+        self.graph_rect = pygame.Rect(20, 76, int(width * 0.64), manager.surface.get_height() - 136)
+        side_x = self.graph_rect.right + 16
+        side_w = width - side_x - 20
+        self.buttons = [
+            Button(pygame.Rect(side_x, 570, side_w, 38), "Start Race", "start"),
+            Button(pygame.Rect(side_x, 616, side_w, 38), "Algorithm Lab", "lab"),
+            Button(pygame.Rect(side_x, 662, side_w, 38), "Main Menu", "menu"),
+        ]
+        self.preset = CostPreset.BALANCED
+        self.source_id = 0
+        self.target_id = 11
+        self.message = "Click vertices to choose source then destination."
+        self._selecting_source = True
+        self._view = None
+        self._refresh()
+
+    def on_enter(self) -> None:
+        super().on_enter()
+        circuit = self.manager.circuit
+        self.source_id = circuit.start_vertex_id
+        self.target_id = circuit.finish_vertex_id
+        self._refresh()
+
+    def _refresh(self) -> None:
+        circuit = self.manager.circuit
+        graph = circuit.graph
+        self.bfs_result = bfs(graph, self.source_id, self.target_id)
+        self.dfs_result = analyze_dfs(
+            graph,
+            self.source_id,
+            self.target_id,
+            max_alternatives=5,
+        )
+        model = CostModel.from_preset(self.preset)
+        self.dijkstra_result = dijkstra(graph, self.source_id, self.target_id, model)
+        self.astar_result = a_star(graph, self.source_id, self.target_id, model)
+        checkpoints = tuple(vertex.id for vertex in graph.checkpoints())
+        self.preset_routes = {
+            preset: plan_checkpoint_route(
+                graph,
+                circuit.start_vertex_id,
+                checkpoints,
+                circuit.finish_vertex_id,
+                CostModel.from_preset(preset),
+            )
+            for preset in CostPreset
+        }
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_LEFT:
+                self.manager.select_circuit(-1)
+                self.on_enter()
+                return
+            if event.key == pygame.K_RIGHT:
+                self.manager.select_circuit(1)
+                self.on_enter()
+                return
+            if event.key == pygame.K_p:
+                presets = tuple(CostPreset)
+                self.preset = presets[(presets.index(self.preset) + 1) % len(presets)]
+                self._refresh()
+                return
+        if (
+            event.type == pygame.MOUSEBUTTONDOWN
+            and event.button == 1
+            and self._view is not None
+            and self.graph_rect.collidepoint(event.pos)
+        ):
+            vertex_id = self._view.closest_vertex(event.pos)
+            if vertex_id is not None:
+                if self._selecting_source:
+                    self.source_id = vertex_id
+                    self.message = f"Source vertex {vertex_id}; now choose destination."
+                else:
+                    self.target_id = vertex_id
+                    self.message = f"Route {self.source_id} → {vertex_id} updated."
+                self._selecting_source = not self._selecting_source
+                self._refresh()
+                return
+        super().handle_event(event)
+
+    def activate(self, action: str) -> None:
+        if action == "start":
+            self.manager.start_selected_race()
+        elif action == "lab":
+            self.manager.switch(ScreenID.ALGORITHM_LAB)
+        elif action == "menu":
+            self.manager.switch(ScreenID.MAIN_MENU)
+
+    def draw(self, surface: pygame.Surface) -> None:
+        super().draw(surface)
+        circuit = self.manager.circuit
+        panel(surface, self.graph_rect)
+        self._view = draw_graph(
+            surface,
+            circuit.graph,
+            self.graph_rect,
+            self.manager.fonts.small,
+            highlighted_edges=self.dijkstra_result.edge_ids,
+            highlighted_vertices=self.bfs_result.reachable_vertices,
+        )
+        side = pygame.Rect(self.graph_rect.right + 16, 76, surface.get_width() - self.graph_rect.right - 36, 478)
+        panel(surface, side, alternate=True)
+        x, y = side.x + 14, side.y + 12
+        text(surface, self.manager.fonts.heading, circuit.name, (x, y), color=ACCENT_2)
+        y += 34
+        text(surface, self.manager.fonts.small, f"Circuit ←/→  • preset P: {self.preset.value.title()}", (x, y), color=MUTED)
+        y += 26
+        text(surface, self.manager.fonts.body, f"Source {self.source_id} → Target {self.target_id}", (x, y))
+        y += 28
+        text(surface, self.manager.fonts.small, f"BFS reachable: {len(self.bfs_result.reachable_vertices)}; min-edge path: {len(self.bfs_result.path) - 1 if self.bfs_result.path else 'unreachable'}", (x, y))
+        y += 23
+        text(surface, self.manager.fonts.small, f"DFS cycle={self.dfs_result.has_cycle}; alternatives={len(self.dfs_result.alternative_paths)}; dead ends={self.dfs_result.dead_ends}", (x, y))
+        y += 28
+        if self.dijkstra_result.found:
+            text(surface, self.manager.fonts.small, f"Dijkstra: D={self.dijkstra_result.distance:.1f} T={self.dijkstra_result.estimated_time:.2f}", (x, y), color=GOOD)
+            y += 22
+            text(surface, self.manager.fonts.small, f"Fuel={self.dijkstra_result.fuel:.2f} exact scalar={self.dijkstra_result.scalar_cost:.5f}", (x, y), color=GOOD)
+            y += 22
+            text(surface, self.manager.fonts.small, f"A*: cost={self.astar_result.scalar_cost:.5f}; expanded={self.astar_result.counters.expanded_vertices}", (x, y))
+        else:
+            text(surface, self.manager.fonts.small, "Destination unreachable", (x, y), color=DANGER)
+        y += 32
+        text(surface, self.manager.fonts.body, "Ordered checkpoint routes (same displayed cost)", (x, y), color=ACCENT)
+        y += 26
+        for preset, route in self.preset_routes.items():
+            value = "unreachable" if not route.found else f"D {route.distance:.0f} • T {route.estimated_time:.1f} • F {route.fuel:.1f} • C {route.scalar_cost:.4f}"
+            color = ACCENT if preset is self.preset else TEXT
+            text(surface, self.manager.fonts.small, f"{preset.value.title():8} {value}", (x, y), color=color)
+            y += 22
+        y += 5
+        for line in wrap_lines(self.manager.fonts.small, self.message, side.width - 28)[:2]:
+            text(surface, self.manager.fonts.small, line, (x, y), color=MUTED)
+            y += 20
+        draw_focus_help(surface, self.manager.fonts.small, "Mouse: source/destination • P preset • ←/→ circuit • Tab/Enter actions • Esc menu")
+
+
+class RacingScreen(BaseScreen):
+    title = "Racing Screen"
+
+    def __init__(self, manager: ScreenManager) -> None:
+        super().__init__(manager)
+        width, height = manager.surface.get_size()
+        self.graph_rect = pygame.Rect(20, 76, int(width * 0.72), height - 132)
+        x = self.graph_rect.right + 14
+        w = width - x - 20
+        self.buttons = [
+            Button(pygame.Rect(x, 532, w, 38), "Nitro [N]", "nitro"),
+            Button(pygame.Rect(x, 578, w, 38), "Replan [R]", "replan"),
+            Button(pygame.Rect(x, 624, w, 38), "Refuel 40 [F]", "refuel"),
+            Button(pygame.Rect(x, 670, w, 38), "Results", "results", False),
+        ]
+        self.paused = False
+        self.feedback = "Number keys choose an outgoing road at a vertex."
+
+    def on_enter(self) -> None:
+        super().on_enter()
+        self.paused = False
+        self.feedback = "Race running. N nitro • R replan • F refuel • 1-9 route edge."
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_p:
+                self.paused = not self.paused
+                self.feedback = "Paused" if self.paused else "Resumed"
+                return
+            if event.key == pygame.K_n:
+                self.activate("nitro")
+                return
+            if event.key == pygame.K_r:
+                self.activate("replan")
+                return
+            if event.key == pygame.K_f:
+                self.activate("refuel")
+                return
+            if pygame.K_1 <= event.key <= pygame.K_9:
+                self._choose_edge(event.key - pygame.K_1)
+                return
+        super().handle_event(event)
+
+    def _choose_edge(self, index: int) -> None:
+        engine = self.manager.race_engine
+        if engine is None:
+            return
+        player = engine.racer(0)
+        if player.current_edge_id is not None:
+            self.feedback = "Route choices are available only at vertices."
+            return
+        arcs = engine.graph.neighbors(player.current_vertex_id)
+        if index >= len(arcs):
+            self.feedback = "No outgoing road for that number."
+            return
+        engine.submit_command(0, RaceCommandType.SET_ROUTE, edge_ids=(arcs[index].edge_id,))
+        self.feedback = f"Queued road {arcs[index].edge_id} toward vertex {arcs[index].to_id}."
+
+    def activate(self, action: str) -> None:
+        engine = self.manager.race_engine
+        if action == "results":
+            self.manager.switch(ScreenID.CHAMPIONSHIP)
+            return
+        if engine is None or engine.complete:
+            return
+        if action == "nitro":
+            engine.submit_command(0, RaceCommandType.ACTIVATE_NITRO)
+            self.feedback = "Nitro command queued."
+        elif action == "replan":
+            engine.submit_command(0, RaceCommandType.REPLAN)
+            self.feedback = "Route recalculation queued."
+        elif action == "refuel":
+            engine.submit_command(0, RaceCommandType.REFUEL, fuel_amount=40.0)
+            self.feedback = "Refuel command queued (valid only at an active station)."
+
+    def update(self, seconds: float) -> None:
+        engine = self.manager.race_engine
+        if engine is None or self.paused or engine.complete:
+            return
+        snapshot = engine.advance(min(seconds, 0.25))
+        if snapshot.complete:
+            self.manager.record_current_race()
+            self.buttons[-1].enabled = True
+            self.feedback = "Race complete. Open Results."
+        else:
+            player = engine.racer(0)
+            if player.last_command_error:
+                self.feedback = player.last_command_error
+
+    def draw(self, surface: pygame.Surface) -> None:
+        super().draw(surface)
+        engine = self.manager.race_engine
+        if engine is None:
+            text(surface, self.manager.fonts.heading, "No race loaded", (40, 100), color=DANGER)
+            return
+        snapshot = engine.snapshot()
+        panel(surface, self.graph_rect)
+        view = draw_graph(surface, engine.graph, self.graph_rect, self.manager.fonts.small)
+        draw_racers(surface, engine.graph, view, snapshot.racers)
+        x = self.graph_rect.right + 14
+        info = pygame.Rect(x, 76, surface.get_width() - x - 20, 438)
+        panel(surface, info, alternate=True)
+        text(surface, self.manager.fonts.heading, self.manager.circuit.name, (x + 12, 88), color=ACCENT_2)
+        text(surface, self.manager.fonts.body, f"Time {snapshot.simulation_time:6.2f}s   Lap target {engine.config.laps}", (x + 12, 124))
+        y = 160
+        for racer in snapshot.racers:
+            status = "FIN" if racer.finished else "DNF" if racer.dnf else f"L{racer.lap + 1} CP{racer.next_checkpoint_index}"
+            text(surface, self.manager.fonts.small, f"● {racer.name[:15]:15} {status:7}", (x + 12, y), color=CAR_COLORS[racer.id])
+            y += 20
+            text(surface, self.manager.fonts.small, f"   fuel {racer.fuel:5.1f}  nitro {racer.nitro_charges}  edge {racer.current_edge_id}", (x + 12, y), color=MUTED)
+            y += 27
+        event_text = "No event fired yet"
+        if snapshot.event_batches:
+            trigger, event_ids = snapshot.event_batches[-1]
+            event_text = f"Event @ {trigger:.1f}s: IDs {event_ids}"
+        text(surface, self.manager.fonts.body, event_text, (x + 12, y + 4), color=WARNING)
+        blocked = tuple(edge.id for edge in engine.graph.edges() if edge.status is EdgeStatus.BLOCKED)
+        restricted = tuple(edge.id for edge in engine.graph.edges() if edge.status is EdgeStatus.RESTRICTED or edge.speed_cap is not None)
+        text(surface, self.manager.fonts.small, f"Blocked {blocked or 'none'} • restricted/effected {restricted or 'none'}", (x + 12, y + 34), color=MUTED)
+        for line in wrap_lines(self.manager.fonts.small, self.feedback, info.width - 24)[:2]:
+            text(surface, self.manager.fonts.small, line, (x + 12, y + 62), color=ACCENT)
+            y += 19
+        draw_focus_help(surface, self.manager.fonts.small, "P pause • N nitro • R replan • F refuel • 1-9 choose edge • Tab/Enter controls")
+
+
+class AlgorithmLabScreen(BaseScreen):
+    title = "Algorithm Lab / Visualization"
+
+    def __init__(self, manager: ScreenManager) -> None:
+        super().__init__(manager)
+        self.controller = AlgorithmLabController(manager.circuit)
+        width, height = manager.surface.get_size()
+        self.graph_rect = pygame.Rect(320, 86, width - 340, height - 188)
+        self.buttons = [
+            Button(pygame.Rect(320, height - 88, 145, 38), "Play/Pause", "play"),
+            Button(pygame.Rect(475, height - 88, 110, 38), "Step", "step"),
+            Button(pygame.Rect(595, height - 88, 110, 38), "Reset", "reset"),
+            Button(pygame.Rect(715, height - 88, 110, 38), "Slower", "slower"),
+            Button(pygame.Rect(835, height - 88, 110, 38), "Faster", "faster"),
+            Button(pygame.Rect(955, height - 88, 145, 38), "Main Menu", "menu"),
+        ]
+
+    def on_enter(self) -> None:
+        super().on_enter()
+        if self.controller.circuit is not self.manager.circuit:
+            self.controller = AlgorithmLabController(self.manager.circuit)
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_LEFT:
+                self.controller.select(-1)
+                return
+            if event.key == pygame.K_RIGHT:
+                self.controller.select(1)
+                return
+            if event.key == pygame.K_SPACE:
+                self.controller.toggle_play()
+                return
+            if event.key == pygame.K_PERIOD:
+                self.controller.step()
+                return
+            if event.key == pygame.K_BACKSPACE:
+                self.controller.reset()
+                return
+            if event.key in {pygame.K_EQUALS, pygame.K_PLUS}:
+                self.controller.change_speed(True)
+                return
+            if event.key == pygame.K_MINUS:
+                self.controller.change_speed(False)
+                return
+        super().handle_event(event)
+
+    def activate(self, action: str) -> None:
+        if action == "play":
+            self.controller.toggle_play()
+        elif action == "step":
+            self.controller.step()
+        elif action == "reset":
+            self.controller.reset()
+        elif action == "slower":
+            self.controller.change_speed(False)
+        elif action == "faster":
+            self.controller.change_speed(True)
+        elif action == "menu":
+            self.manager.switch(ScreenID.MAIN_MENU)
+
+    def update(self, seconds: float) -> None:
+        self.controller.update(seconds)
+
+    def draw(self, surface: pygame.Surface) -> None:
+        super().draw(surface)
+        left = pygame.Rect(20, 76, 280, surface.get_height() - 126)
+        panel(surface, left, alternate=True)
+        y = 88
+        current_group = ""
+        for index, algorithm in enumerate(LAB_ALGORITHMS):
+            if algorithm.group != current_group:
+                current_group = algorithm.group
+                text(surface, self.manager.fonts.small, current_group, (32, y), color=ACCENT)
+                y += 20
+            marker = "▶" if index == self.controller.selected_index else " "
+            color = TEXT if index == self.controller.selected_index else MUTED
+            text(surface, self.manager.fonts.small, f"{marker} {algorithm.name}", (40, y), color=color)
+            y += 21
+        panel(surface, self.graph_rect)
+        run = self.controller.run
+        draw_graph(
+            surface,
+            self.controller.circuit.graph,
+            self.graph_rect,
+            self.manager.fonts.small,
+            highlighted_edges=run.highlighted_edges,
+            highlighted_vertices=run.highlighted_vertices,
+        )
+        overlay = pygame.Rect(self.graph_rect.x + 12, self.graph_rect.bottom - 118, self.graph_rect.width - 24, 104)
+        pygame.draw.rect(surface, (9, 15, 27), overlay, border_radius=8)
+        selected = self.controller.selected
+        text(surface, self.manager.fonts.heading, f"{selected.group} • {selected.name}", (overlay.x + 12, overlay.y + 9), color=ACCENT_2)
+        frame, total = self.controller.progress
+        text(surface, self.manager.fonts.mono, f"Step {frame}/{total}: {self.controller.current_frame}", (overlay.x + 12, overlay.y + 39))
+        counters = "  ".join(f"{name}={value}" for name, value in run.counters)
+        text(surface, self.manager.fonts.small, f"Counters: {counters or 'n/a'}", (overlay.x + 12, overlay.y + 65), color=MUTED)
+        text(surface, self.manager.fonts.small, f"Result: {run.result} • speed {self.controller.speed:g}x", (overlay.x + 12, overlay.y + 84), color=GOOD)
+        draw_focus_help(surface, self.manager.fonts.small, "←/→ algorithm • Space play/pause • . step • Backspace reset • +/- speed • Esc menu")
+
+
+class ChampionshipDashboardScreen(BaseScreen):
+    title = "Championship Dashboard"
+
+    def __init__(self, manager: ScreenManager) -> None:
+        super().__init__(manager)
+        width, height = manager.surface.get_size()
+        self.method = "merge"
+        self.top_count = 3
+        self.buttons = [
+            Button(pygame.Rect(24, height - 64, 160, 40), "Merge Sort", "merge"),
+            Button(pygame.Rect(194, height - 64, 160, 40), "Quick Sort", "quick"),
+            Button(pygame.Rect(364, height - 64, 160, 40), "Heap Sort", "heap"),
+            Button(pygame.Rect(534, height - 64, 130, 40), "Top-k -", "top_less"),
+            Button(pygame.Rect(674, height - 64, 130, 40), "Top-k +", "top_more"),
+            Button(pygame.Rect(814, height - 64, 190, 40), "Next Race", "next"),
+            Button(pygame.Rect(width - 180, height - 64, 156, 40), "Main Menu", "menu"),
+        ]
+
+    def on_enter(self) -> None:
+        super().on_enter()
+        self.manager.record_current_race()
+        championship = self.manager.active_championship
+        can_continue = (
+            self.manager.championship_mode
+            and championship.races_completed < championship.expected_races
+            and championship.races_completed > 0
+        )
+        self.buttons[5].enabled = can_continue
+
+    def activate(self, action: str) -> None:
+        if action in {"merge", "quick", "heap"}:
+            self.method = action
+        elif action == "top_less":
+            self.top_count = max(0, self.top_count - 1)
+        elif action == "top_more":
+            count = len(self.manager.active_championship.standings().items)
+            self.top_count = min(count, self.top_count + 1)
+        elif action == "next" and self.buttons[5].enabled:
+            self.manager.start_next_championship_race()
+        elif action == "menu":
+            self.manager.switch(ScreenID.MAIN_MENU)
+
+    def draw(self, surface: pygame.Surface) -> None:
+        super().draw(surface)
+        championship = self.manager.active_championship
+        records = championship.standings(self.method)
+        standings = records.items
+        text(surface, self.manager.fonts.body, f"Races {championship.races_completed}/{championship.expected_races} • method {self.method.title()} Sort • comparisons {records.comparisons}", (24, 76), color=ACCENT_2)
+        header = pygame.Rect(24, 112, surface.get_width() - 48, 42)
+        panel(surface, header, alternate=True)
+        columns = (42, 105, 365, 535, 650, 820, 1010)
+        for value, x in zip(("Pos", "Racer", "Points", "Wins", "Σ positions", "Best lap", "Races"), columns):
+            text(surface, self.manager.fonts.body, value, (x, 123), color=ACCENT)
+        y = 164
+        top_ids = {standing.racer_id for standing in championship.top(min(self.top_count, len(standings))).items} if standings else set()
+        for index, standing in enumerate(standings):
+            row = pygame.Rect(24, y, surface.get_width() - 48, 46)
+            pygame.draw.rect(surface, (31, 52, 75) if standing.racer_id in top_ids else (22, 32, 49), row, border_radius=6)
+            values = (
+                index + 1,
+                standing.racer_name,
+                standing.points,
+                standing.wins,
+                standing.sum_finish_positions,
+                "—" if standing.best_fastest_lap is None else f"{standing.best_fastest_lap:.2f}s",
+                standing.races_entered,
+            )
+            for value, x in zip(values, columns):
+                text(surface, self.manager.fonts.body, value, (x, y + 12))
+            y += 52
+        if not standings:
+            text(surface, self.manager.fonts.heading, "No completed race results yet.", (surface.get_width() // 2, 280), color=MUTED, anchor="center")
+        elif championship.complete:
+            champion = championship.champion()
+            text(surface, self.manager.fonts.heading, f"Champion: {champion.racer_name} — {champion.points} points", (surface.get_width() // 2, 530), color=GOOD, anchor="center")
+        text(surface, self.manager.fonts.small, f"Top-k highlighting: {min(self.top_count, len(standings))} • all methods use the shared total comparator", (24, 548), color=MUTED)
+        draw_focus_help(surface, self.manager.fonts.small, "Tab/arrows select • Enter activate • sorting and top-k use production implementations")
+
+
+class ScreenManager:
+    """Own shared UI state while keeping simulation independent of rendering."""
+
+    def __init__(self, surface: pygame.Surface) -> None:
+        self.surface = surface
+        self.fonts = Fonts()
+        self.circuits = load_predefined_circuits()
+        self.circuit_index = 0
+        self.championship_mode = False
+        self.championship = Championship(expected_races=len(self.circuits))
+        self.quick_championship = Championship(expected_races=1)
+        self.race_engine: RaceEngine | None = None
+        self._race_recorded = False
+        self.running = True
+        self.screens: dict[ScreenID, BaseScreen] = {
+            ScreenID.MAIN_MENU: MainMenuScreen(self),
+            ScreenID.TRACK_EXPLORER: TrackExplorerScreen(self),
+            ScreenID.RACING: RacingScreen(self),
+            ScreenID.ALGORITHM_LAB: AlgorithmLabScreen(self),
+            ScreenID.CHAMPIONSHIP: ChampionshipDashboardScreen(self),
+        }
+        self.current_id = ScreenID.MAIN_MENU
+        self.current.on_enter()
+
+    @property
+    def current(self) -> BaseScreen:
+        return self.screens[self.current_id]
+
+    @property
+    def circuit(self):
+        return self.circuits[self.circuit_index]
+
+    @property
+    def active_championship(self) -> Championship:
+        return self.championship if self.championship_mode else self.quick_championship
+
+    def switch(self, screen_id: ScreenID) -> None:
+        self.current_id = screen_id
+        self.current.on_enter()
+
+    def select_circuit(self, delta: int) -> None:
+        if self.championship_mode:
+            return
+        self.circuit_index = (self.circuit_index + delta) % len(self.circuits)
+
+    def begin_quick_race(self) -> None:
+        self.championship_mode = False
+        self.quick_championship = Championship(expected_races=1)
+        self.circuit_index = 0
+        self.race_engine = None
+        self.switch(ScreenID.TRACK_EXPLORER)
+
+    def begin_championship(self) -> None:
+        self.championship_mode = True
+        self.championship = Championship(expected_races=len(self.circuits))
+        self.circuit_index = 0
+        self.race_engine = None
+        self.switch(ScreenID.TRACK_EXPLORER)
+
+    def start_selected_race(self) -> None:
+        self.race_engine = RaceEngine(
+            self.circuit,
+            RaceConfig(laps=2, fixed_dt=1.0 / 60.0, time_limit=180),
+        )
+        self._race_recorded = False
+        racing = self.screens[ScreenID.RACING]
+        assert isinstance(racing, RacingScreen)
+        racing.buttons[-1].enabled = False
+        self.switch(ScreenID.RACING)
+
+    def record_current_race(self) -> None:
+        if (
+            self.race_engine is None
+            or not self.race_engine.complete
+            or self._race_recorded
+        ):
+            return
+        self.active_championship.record_snapshot(self.race_engine.snapshot())
+        self._race_recorded = True
+
+    def start_next_championship_race(self) -> None:
+        if not self.championship_mode or self.championship.complete:
+            return
+        self.circuit_index = self.championship.races_completed
+        self.race_engine = None
+        self.switch(ScreenID.TRACK_EXPLORER)
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.QUIT:
+            self.running = False
+            return
+        self.current.handle_event(event)
+
+    def update(self, seconds: float) -> None:
+        self.current.update(seconds)
+
+    def draw(self) -> None:
+        self.current.draw(self.surface)

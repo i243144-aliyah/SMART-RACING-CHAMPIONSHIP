@@ -148,19 +148,148 @@ smaller time unit increases `B` and the table proportionally.
 | Validate refuelling | `O(p)` route-membership check | `O(1)` |
 | Build `r` pickup candidates | one base route plus `2r` Dijkstra searches | candidate paths/results |
 
+### Stage 4 event and circuit interfaces
+
+- `models.events.Event` is immutable and derives the six exact Section 4.5
+  priorities from its type. `engine.events.EventQueue` stores it in the shared
+  manual heap by `(trigger_time, priority, insertion_sequence)` and performs
+  lazy cancellation. Cancelled entries consume heap memory until they reach the
+  top; this avoids arbitrary-index heap deletion.
+- `EventEngine.process_next_batch` extracts and applies the whole earliest
+  due-time batch before returning a single route-recalculation signal. Temporary
+  events schedule explicit expiry events. Active effects are indexed by source
+  event ID and aggregate from immutable base state, so one expiry cannot erase
+  another overlapping effect.
+- `algorithms.mst.kruskal_mst` uses union-find and the custom heap to return an
+  MST or an explicit minimum forest. The circuit builder accepts only a
+  connected MST backbone, then adds alternative/cycle roads and directed
+  shortcuts.
+- `generation.backtracking.place_roles_with_retries` assigns checkpoints,
+  services, a dead end, and an obstacle anchor under unique-vertex, degree,
+  hop-spacing, seed, and hard node constraints. The obstacle is materialized on
+  a non-MST, non-shortcut road so it cannot compromise the backbone. The builder
+  advances deterministic seeds after either placement failure or validator
+  rejection, up to the configured retry limit.
+- `generation.builder` constructs the three predefined, code-authored circuit
+  templates through that MST/backtracking pipeline. This supplies functional
+  roles for the mandatory algorithms without claiming the optional user-facing
+  automatic generator from Section 8.
+- `generation.validator.validate_circuit` checks content, weak connectivity,
+  cycle/dead-end/branch topology, directed ordered-checkpoint reachability,
+  finish-to-start lap return, alternate paths, full-tank feasibility, event
+  targets, MST record, and survival of the scheduled road closure.
+
+### Stage 4 complexity contracts
+
+| Operation | Time | Auxiliary space |
+|---|---:|---:|
+| Event insert/extract/peek | `O(log n)` / amortized `O(log n)` including cancelled-top removal / `O(1)` before lazy removals | `O(n)`, including cancelled entries not yet popped |
+| Apply one event batch of `b` events and recompute affected targets | `O(b log n + a)`, where `a` scans active effects for affected targets | `O(n)` queued/active events |
+| Kruskal with custom heap and union-find | `O(E log E)` plus near-linear union-find work | `O(V+E)` |
+| Backtracking placement | exponential in placement requests in the worst case, bounded by node/retry limits | `O(D+r+V)` auxiliary state plus graph storage, where `D` is total copied domain size and may be `O(rV)` |
+| Circuit validation | polynomial graph/search/resource checks plus bounded DFS alternatives | dominated by repeated `O((V+E) log V)` route searches |
+
+### Stage 5 headless race interfaces
+
+- `models.race.RaceConfig`, `RaceCommand`, `RacerState`, and immutable snapshot
+  records contain the authoritative fixed-step configuration, command order,
+  vertex/edge position, progress, route, resources, lap/checkpoint state,
+  elapsed/lap/finish time, fastest completed lap, strategy, waiting, finish,
+  and DNF state.
+- `engine.race.RaceEngine` clones the circuit graph so separate replays cannot
+  contaminate each other. A rational frame accumulator converts arbitrary
+  render/frame durations into an integer count of fixed simulation ticks. Each
+  tick is internally subdivided at commands, events, stop completions, racer
+  arrivals, and the exact race deadline so timestamp ordering is not rounded to
+  the tick boundary.
+- Human input is a queued command API for route selection, replanning, nitro,
+  and refuelling. Dynamic command failures are recorded on racer state; input
+  never mutates physics or graph state directly.
+- Edge entry validates direction/status and reserves the complete traversal
+  fuel. `calculate_edge_traversal` supplies effective time, partial-edge nitro
+  duration, and fuel. Position advances only along that stored edge traversal.
+- `engine.opponents` uses the production checkpoint planner/Dijkstra. Circuit
+  metadata stores and validates opponent 1's fixed main, return, and blockage
+  detour routes; opponent 2 approaches the designated legal shortcut once per lap;
+  opponent 3 optimizes distance only and recomputes after graph changes.
+- Below 25% fuel, opponents route only to stations reachable with their current
+  fuel and use the shared 40-unit/5-second refuelling rule. A human unable to
+  leave an active station waits for a refuel command instead of becoming DNF.
+  Pickups and nitro capacities use the same Stage 3 resource functions as the
+  human racer; pickup collection is committed through the event engine so a
+  stale expiry cannot reactivate a consumed pickup.
+- A racer already traversing an edge when it closes completes that stored edge.
+  Remaining routes are invalidated. Unreachable racers visibly wait while
+  queued events may restore a route, otherwise become DNF; the configured time
+  limit prevents silent indefinite waiting.
+
+### Stage 5 complexity contracts
+
+For `R=4` racers and at most `K` command/event/stop/arrival boundaries within a
+fixed tick, movement and boundary processing is `O(RK)` before route searches.
+A route-update tick additionally includes the selected shortest-path/checkpoint-leg searches, each
+`O((V+E) log V)` with the manual heap. State is `O(R+V+E+Q)`, where `Q` is
+queued commands/events; immutable snapshots add `O(R)` per captured snapshot.
+
+### Stage 6 championship pipeline
+
+- `models.championship` contains validated immutable race performances, awards,
+  scored races, and aggregate standings. It has no simulation or rendering
+  dependency.
+- `engine.championship.score_race` applies the Section 4.2 race order and the
+  complete top-ten points table. Finishers precede unfinished racers; exact
+  finish ties use racer ID. Unfinished racers receive zero points and contribute
+  `field size + 1` to their championship finish-position sum.
+- `compare_championship_standings` is the only championship comparator: points
+  descending, wins descending, finish-position sum ascending, best fastest lap
+  ascending, then racer ID ascending. Missing fastest laps act as positive
+  infinity.
+- `Championship` accepts validated result records or adapts authoritative
+  completed `RaceSnapshot` objects, rejects in-progress snapshots before any
+  mutation, enforces a stable roster, aggregates three races, and exposes the
+  same records to all ranking and top-k algorithms. Snapshot scoring carries
+  the between-lap return flag so checkpoints from a completed lap are not
+  credited again as current-lap progress.
+- `algorithms.sorting` implements stable Merge Sort, deterministic median-of-
+  three/three-way Quick Sort, and in-place Heap Sort. Each result reports the
+  number of comparator calls. `algorithms.top_k` uses a size-`k` custom binary
+  comparator heap and returns records in the same complete order.
+
+### Stage 6 complexity contracts
+
+| Operation | Time | Auxiliary space |
+|---|---:|---:|
+| Race ordering / stable Merge Sort | `O(n log n)` all cases | `O(n)` |
+| Three-way Quick Sort | average `O(n log n)`, worst `O(n²)` | average `O(log n)`, worst `O(n)` recursion |
+| Heap Sort | `O(n log n)` all cases | `O(1)` heap state after the working copy |
+| Size-`k` top-k | `O(n log k)` for `k>0` | `O(k)` |
+| Aggregate one race | `O(n log n)` due to race ordering | `O(n)` |
+
+The Python APIs copy the caller's sequence before mutating it; “in-place Heap
+Sort” refers to heap construction and extraction within that working array.
+The independent built-in sort appears only in tests as an oracle.
+
+Fastest-lap timing begins at Start and ends at Finish after ordered checkpoint
+completion. The Finish-to-Start transfer required before the next lap remains
+part of total race time but is excluded from both adjacent lap measurements.
+
 ## Fixed-step simulation
 
 Rendering supplies elapsed real time to a loop accumulator. The engine advances
 only by a fixed configured `dt` (proposed `1/60` second) and can be stepped
-directly in tests without Pygame. Each tick has an explicit order:
+directly in tests without Pygame. At every timestamp boundary inside a tick,
+the engine has an explicit order:
 
-1. apply queued player/AI decisions for the tick;
-2. process every event due at the current simulation time in heap order;
-3. recompute effective graph state and route decisions once per due-time batch;
-4. advance legal edge traversal and apply fuel/nitro effects;
-5. resolve vertex arrival, services, pickups, checkpoint progress, lap boundary,
-   finish, recovery, and DNF transitions;
-6. produce an immutable/read-only snapshot for presentation.
+1. apply queued human commands by `(triggerTime, insertionSequence)`;
+2. process every event due at the current simulation time in complete heap-order batches;
+3. resolve same-time arrivals by racer ID, then recompute route decisions;
+4. advance every racer synchronously to the next boundary while applying legal
+   edge traversal and fuel/nitro effects;
+5. resolve services, pickups, checkpoint progress, lap boundary, finish,
+   recovery, and DNF transitions;
+6. at the exact configured deadline, count arrivals resolved at that timestamp
+   and mark every still-active racer DNF before any later motion;
+7. produce an immutable/read-only snapshot for presentation at the tick end.
 
 Fractional timing uses one documented representation/tolerance so replay is not
 dependent on rendering rate. Simulation tests advance ticks explicitly.

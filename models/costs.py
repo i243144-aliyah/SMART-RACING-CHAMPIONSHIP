@@ -128,11 +128,16 @@ class CostModel:
         time = edge.base_time
         if edge.status is EdgeStatus.RESTRICTED:
             time *= self.restricted_time_multiplier
+        if edge.difficulty_modifier:
+            time *= 1.0 + 0.1 * edge.difficulty_modifier
+        if edge.speed_cap is not None and edge.distance > 0:
+            time = max(time, edge.distance / edge.speed_cap)
+        effective_difficulty = min(5, edge.difficulty + edge.difficulty_modifier)
         return EffectiveEdgeMetrics(
             distance=float(edge.distance),
             time=float(time),
             fuel=edge_fuel_required(edge, self.resource_rules),
-            difficulty_penalty=float(edge.difficulty - 1),
+            difficulty_penalty=float(effective_difficulty - 1),
             obstacle_penalty=float(edge.obstacle_penalty),
         )
 

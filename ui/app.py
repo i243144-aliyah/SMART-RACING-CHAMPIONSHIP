@@ -1,19 +1,21 @@
-"""Minimal Pygame application shell for Stage 1."""
+"""Pygame-ce application loop for the five-screen presentation layer."""
 
 from __future__ import annotations
 
 import os
 
 
-WINDOW_SIZE = (960, 540)
+WINDOW_SIZE = (1280, 720)
 WINDOW_TITLE = "Smart Racing Championship"
+RENDER_FPS = 60
 
 
 def run_app(*, max_frames: int | None = None, headless: bool = False) -> int:
-    """Run the window loop and return zero after a clean quit.
+    """Run the real screen manager and return zero after a clean quit.
 
-    ``max_frames`` and ``headless`` make the real initialization/render/quit
-    path deterministic for smoke tests; normal launches omit both options.
+    Rendering supplies frame duration to the current screen; the race engine
+    retains its own fixed-step accumulator. ``max_frames`` and ``headless`` are
+    deterministic test hooks over the same application path.
     """
     if max_frames is not None and max_frames < 1:
         raise ValueError("max_frames must be at least 1 when provided")
@@ -22,38 +24,25 @@ def run_app(*, max_frames: int | None = None, headless: bool = False) -> int:
 
     import pygame
 
+    from ui.screens import ScreenManager
+
     pygame.init()
     try:
-        screen = pygame.display.set_mode(WINDOW_SIZE)
+        surface = pygame.display.set_mode(WINDOW_SIZE)
         pygame.display.set_caption(WINDOW_TITLE)
+        manager = ScreenManager(surface)
         clock = pygame.time.Clock()
-        font = pygame.font.Font(None, 48)
-        subtitle_font = pygame.font.Font(None, 28)
         frames = 0
-        running = True
-
-        while running:
+        while manager.running:
+            seconds = clock.tick(RENDER_FPS) / 1000.0
             for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    running = False
-
-            screen.fill((15, 23, 42))
-            title = font.render("Smart Racing Championship", True, (244, 196, 48))
-            subtitle = subtitle_font.render(
-                "Stage 1 project skeleton - close the window to quit",
-                True,
-                (226, 232, 240),
-            )
-            screen.blit(title, title.get_rect(center=(WINDOW_SIZE[0] // 2, 225)))
-            screen.blit(subtitle, subtitle.get_rect(center=(WINDOW_SIZE[0] // 2, 285)))
+                manager.handle_event(event)
+            manager.update(seconds)
+            manager.draw()
             pygame.display.flip()
-
             frames += 1
             if max_frames is not None and frames >= max_frames:
-                running = False
-            clock.tick(60)
+                manager.running = False
     finally:
         pygame.quit()
-
     return 0
-

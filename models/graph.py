@@ -93,6 +93,8 @@ class Edge:
     is_shortcut: bool = False
     directed: bool = False
     obstacle_penalty: float = 0.0
+    difficulty_modifier: int = 0
+    speed_cap: float | None = None
 
     def __post_init__(self) -> None:
         _require_non_negative_int(self.id, "edge id")
@@ -111,6 +113,16 @@ class Edge:
             raise ValueError("difficulty must be an integer from 1 to 5")
         if not 1 <= self.difficulty <= 5:
             raise ValueError("difficulty must be an integer from 1 to 5")
+        if (
+            isinstance(self.difficulty_modifier, bool)
+            or not isinstance(self.difficulty_modifier, int)
+            or self.difficulty_modifier < 0
+        ):
+            raise ValueError("difficulty_modifier must be a non-negative integer")
+        if self.speed_cap is not None:
+            _require_finite_number(self.speed_cap, "speed_cap")
+            if self.speed_cap <= 0:
+                raise ValueError("speed_cap must be positive when present")
         if not isinstance(self.status, EdgeStatus):
             raise ValueError("status must be an EdgeStatus")
         if not isinstance(self.is_shortcut, bool) or not isinstance(self.directed, bool):
@@ -257,6 +269,21 @@ class TrackGraph:
             raise ValueError("status must be an EdgeStatus")
         edge = self.edge(edge_id)
         self._edges[edge_id] = replace(edge, status=status)
+
+    def set_edge_effects(
+        self,
+        edge_id: int,
+        *,
+        difficulty_modifier: int = 0,
+        speed_cap: float | None = None,
+    ) -> None:
+        """Replace aggregate runtime modifiers without rebuilding topology."""
+        edge = self.edge(edge_id)
+        self._edges[edge_id] = replace(
+            edge,
+            difficulty_modifier=difficulty_modifier,
+            speed_cap=speed_cap,
+        )
 
     def set_service_active(self, vertex_id: int, active: bool) -> None:
         if not isinstance(active, bool):

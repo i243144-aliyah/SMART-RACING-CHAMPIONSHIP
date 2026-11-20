@@ -4,7 +4,7 @@ from ui.app import run_app
 
 
 def main() -> int:
-    """Launch the Stage 1 application shell."""
+    """Launch the five-screen Pygame application."""
     return run_app()
 
 

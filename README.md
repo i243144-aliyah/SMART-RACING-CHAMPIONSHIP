@@ -2,11 +2,13 @@
 
 Smart Racing Championship is a Python 3.12, Pygame-based university Design
 and Analysis of Algorithms project. This repository is currently at **Stage
-3**: the requirements/architecture foundation, graph and route models, BFS,
-DFS, Dijkstra, A*, 0/1 Knapsack, greedy selection, checkpoint-aware routing,
-fuel/nitro rules, and a minimal clean-quit window are present. The remaining
-assessed algorithms, full race simulation, circuits, experiments, and five-
-screen GUI are intentionally not implemented yet.
+6**: the requirements/architecture foundation, graph and route models, BFS,
+DFS, Dijkstra, A*, 0/1 Knapsack, greedy selection, Kruskal MST, constrained
+backtracking, checkpoint-aware routing, fuel/nitro rules, deterministic event
+handling, three validated predefined circuits, a deterministic four-racer
+headless simulation, championship scoring, manual Merge/Quick/Heap Sort,
+heap-based top-k standings, and a minimal clean-quit window are present.
+Experiments and the five-screen GUI are intentionally not implemented yet.
 
 ## Requirements
 
@@ -46,10 +48,10 @@ the project title appears, and close it using the window close button.
 
 ## Repository layout
 
-- `algorithms/`: pure assessed algorithms (graph searches implemented; others later)
-- `models/`: authoritative graph, racer, event, and result records
-- `engine/`: deterministic rendering-independent simulation
-- `generation/`: MST/backtracking generation and validation
+- `algorithms/`: pure assessed algorithms, including all twelve mandatory families
+- `models/`: authoritative graph, racer, event, race, and championship records
+- `engine/`: deterministic rendering-independent simulation and championship rules
+- `generation/`: MST-backed predefined construction, backtracking placement, validation
 - `ui/`: Pygame screens, rendering, and input
 - `data/tracks/`: validated circuit data
 - `experiments/`: reproducible benchmarks and chart generation

@@ -1,0 +1,341 @@
+"""Bounded Algorithm Lab playback using production algorithm implementations."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from algorithms.bfs import bfs
+from algorithms.common import TraceCollector, TraceStep
+from algorithms.dfs import analyze_dfs
+from algorithms.dp import knapsack_01
+from algorithms.greedy import greedy_select
+from algorithms.mst import CandidateRoad, kruskal_mst
+from algorithms.selection import SelectionItem
+from algorithms.shortest_paths import a_star, dijkstra
+from algorithms.sorting import heap_sort, merge_sort, quick_sort
+from data.tracks import load_predefined_circuits
+from engine.championship import compare_championship_standings
+from engine.events import EventQueue
+from generation.backtracking import PlacementRequest, place_roles
+from models.championship import ChampionshipStanding
+from models.circuit import Circuit
+from models.costs import CostModel, CostPreset
+from models.events import EventType
+from models.graph import VertexType
+
+
+MAX_TRACE_STEPS = 240
+
+
+@dataclass(frozen=True, slots=True)
+class LabAlgorithm:
+    name: str
+    group: str
+    implementation: object
+
+
+LAB_ALGORITHMS: tuple[LabAlgorithm, ...] = (
+    LabAlgorithm("BFS", "Graph exploration", bfs),
+    LabAlgorithm("DFS", "Graph exploration", analyze_dfs),
+    LabAlgorithm("Dijkstra", "Route optimization", dijkstra),
+    LabAlgorithm("A*", "Route optimization", a_star),
+    LabAlgorithm("0/1 Knapsack DP", "Resources", knapsack_01),
+    LabAlgorithm("Greedy ratio", "Resources", greedy_select),
+    LabAlgorithm("Backtracking", "Circuit construction", place_roles),
+    LabAlgorithm("Kruskal MST", "Circuit construction", kruskal_mst),
+    LabAlgorithm("Event min-heap", "Dynamic track", EventQueue),
+    LabAlgorithm("Merge Sort", "Championship", merge_sort),
+    LabAlgorithm("Quick Sort", "Championship", quick_sort),
+    LabAlgorithm("Heap Sort", "Championship", heap_sort),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LabRun:
+    frames: tuple[str, ...]
+    counters: tuple[tuple[str, int], ...]
+    result: str
+    highlighted_vertices: tuple[int, ...] = ()
+    highlighted_edges: tuple[int, ...] = ()
+
+
+class AlgorithmLabController:
+    """Precompute bounded traces, then replay them without blocking rendering."""
+
+    def __init__(self, circuit: Circuit | None = None) -> None:
+        self.circuit = circuit or load_predefined_circuits()[0]
+        self.selected_index = 0
+        self.frame_index = 0
+        self.playing = False
+        self.speed = 2.0
+        self._accumulator = 0.0
+        self.run = self._execute_selected()
+
+    @property
+    def selected(self) -> LabAlgorithm:
+        return LAB_ALGORITHMS[self.selected_index]
+
+    @property
+    def current_frame(self) -> str:
+        return self.run.frames[self.frame_index]
+
+    @property
+    def progress(self) -> tuple[int, int]:
+        return self.frame_index + 1, len(self.run.frames)
+
+    def select(self, delta: int) -> None:
+        self.selected_index = (self.selected_index + delta) % len(LAB_ALGORITHMS)
+        self.reset(recompute=True)
+
+    def reset(self, *, recompute: bool = False) -> None:
+        if recompute:
+            self.run = self._execute_selected()
+        self.frame_index = 0
+        self.playing = False
+        self._accumulator = 0.0
+
+    def toggle_play(self) -> None:
+        if self.frame_index >= len(self.run.frames) - 1:
+            self.frame_index = 0
+        self.playing = not self.playing
+
+    def step(self, delta: int = 1) -> None:
+        self.frame_index = max(0, min(len(self.run.frames) - 1, self.frame_index + delta))
+        if self.frame_index == len(self.run.frames) - 1:
+            self.playing = False
+
+    def change_speed(self, faster: bool) -> None:
+        options = (0.5, 1.0, 2.0, 4.0, 8.0)
+        index = options.index(self.speed)
+        index = min(len(options) - 1, index + 1) if faster else max(0, index - 1)
+        self.speed = options[index]
+
+    def update(self, seconds: float) -> None:
+        if not self.playing:
+            return
+        self._accumulator += seconds
+        interval = 1.0 / self.speed
+        steps = min(8, int(self._accumulator / interval))
+        if steps:
+            self._accumulator -= steps * interval
+            self.step(steps)
+
+    def _execute_selected(self) -> LabRun:
+        runners = (
+            self._run_bfs,
+            self._run_dfs,
+            self._run_dijkstra,
+            self._run_astar,
+            self._run_dp,
+            self._run_greedy,
+            self._run_backtracking,
+            self._run_mst,
+            self._run_event_heap,
+            self._run_merge,
+            self._run_quick,
+            self._run_heap_sort,
+        )
+        return runners[self.selected_index]()
+
+    def _graph_trace_run(self, algorithm: str) -> LabRun:
+        graph = self.circuit.graph
+        collector = TraceCollector()
+        model = CostModel.from_preset(CostPreset.BALANCED)
+        if algorithm == "bfs":
+            result = bfs(
+                graph,
+                self.circuit.start_vertex_id,
+                self.circuit.finish_vertex_id,
+                trace=collector,
+            )
+            path = result.path
+            edges: tuple[int, ...] = ()
+        elif algorithm == "dfs":
+            result = analyze_dfs(
+                graph,
+                self.circuit.start_vertex_id,
+                self.circuit.finish_vertex_id,
+                max_alternatives=5,
+                trace=collector,
+            )
+            path = result.main_path
+            edges = ()
+        else:
+            function = dijkstra if algorithm == "dijkstra" else a_star
+            result = function(
+                graph,
+                self.circuit.start_vertex_id,
+                self.circuit.finish_vertex_id,
+                model,
+                trace=collector,
+            )
+            path = result.path
+            edges = result.edge_ids
+        frames = tuple(_format_trace(step) for step in collector.snapshot()[:MAX_TRACE_STEPS])
+        if len(collector.steps) > MAX_TRACE_STEPS:
+            frames = (*frames, f"Trace capped at {MAX_TRACE_STEPS} steps")
+        frames = frames or ("No intermediate trace steps",)
+        counters = result.counters
+        return LabRun(
+            frames=(*frames, f"Final path: {path}"),
+            counters=(
+                ("visited", counters.visited_vertices),
+                ("examined", counters.examined_edges),
+                ("expanded", counters.expanded_vertices),
+                ("relaxed", counters.relaxed_edges),
+                ("heap ops", counters.heap_operations),
+            ),
+            result=f"found={getattr(result, 'found', bool(path))}; path vertices={len(path)}",
+            highlighted_vertices=path,
+            highlighted_edges=edges,
+        )
+
+    def _run_bfs(self) -> LabRun:
+        return self._graph_trace_run("bfs")
+
+    def _run_dfs(self) -> LabRun:
+        return self._graph_trace_run("dfs")
+
+    def _run_dijkstra(self) -> LabRun:
+        return self._graph_trace_run("dijkstra")
+
+    def _run_astar(self) -> LabRun:
+        return self._graph_trace_run("astar")
+
+    @staticmethod
+    def _items() -> tuple[SelectionItem, ...]:
+        return (
+            SelectionItem(0, 6, 30, "A"),
+            SelectionItem(1, 5, 24, "B"),
+            SelectionItem(2, 5, 24, "C"),
+            SelectionItem(3, 0, 3, "Free"),
+        )
+
+    def _selection_run(self, dynamic: bool) -> LabRun:
+        function = knapsack_01 if dynamic else greedy_select
+        result = function(self._items(), 10)
+        frames = tuple(
+            f"Select {item.label}: cost {item.cost}, benefit {item.benefit}"
+            for item in result.selected_items
+        ) or ("No items selected",)
+        return LabRun(
+            frames=(*frames, f"Final benefit {result.total_benefit}"),
+            counters=(("states/examined", result.state_count),),
+            result=f"cost={result.total_cost}/10, benefit={result.total_benefit}",
+        )
+
+    def _run_dp(self) -> LabRun:
+        return self._selection_run(True)
+
+    def _run_greedy(self) -> LabRun:
+        return self._selection_run(False)
+
+    def _run_backtracking(self) -> LabRun:
+        candidates = tuple(
+            vertex.id
+            for vertex in self.circuit.graph.vertices()
+            if vertex.type is VertexType.INTERSECTION
+        )[:8]
+        requests = (
+            PlacementRequest("lab_fuel", VertexType.FUEL_STATION, candidates),
+            PlacementRequest("lab_nitro", VertexType.NITRO_PICKUP, candidates),
+        )
+        result = place_roles(
+            self.circuit.graph,
+            requests,
+            seed=self.circuit.construction_seed,
+            max_nodes=200,
+        )
+        frames = tuple(
+            f"Place {assignment.key} at vertex {assignment.vertex_id}"
+            for assignment in result.assignments
+        ) or (result.failure_reason or "No placement",)
+        return LabRun(
+            frames=(*frames, f"success={result.success}"),
+            counters=(("explored", result.explored_nodes), ("pruned", result.pruned_branches)),
+            result=f"assignments={len(result.assignments)}; seed={result.seed}",
+            highlighted_vertices=tuple(a.vertex_id for a in result.assignments),
+        )
+
+    def _run_mst(self) -> LabRun:
+        roads = tuple(
+            CandidateRoad(edge.id, edge.from_id, edge.to_id, edge.distance)
+            for edge in self.circuit.graph.edges()
+        )
+        result = kruskal_mst(self.circuit.graph.vertex_ids(), roads)
+        frames = tuple(
+            f"Accept edge {edge.id}: {edge.from_id}-{edge.to_id} (w={edge.weight:.1f})"
+            for edge in result.edges
+        )
+        return LabRun(
+            frames=(*frames, f"MST total weight {result.total_weight:.1f}"),
+            counters=(("examined", result.examined_edges), ("components", result.component_count)),
+            result=f"connected={result.connected}; edges={len(result.edges)}",
+            highlighted_edges=tuple(edge.id for edge in result.edges),
+        )
+
+    def _run_event_heap(self) -> LabRun:
+        queue = EventQueue()
+        queue.schedule(1, EventType.OIL_SPILL, 5, 0, magnitude=1)
+        queue.schedule(2, EventType.ROAD_BLOCKAGE, 5, 0)
+        queue.schedule(3, EventType.NITRO_BOOSTER, 3, 0, enabled=True)
+        extracted = tuple(queue.extract() for _ in range(3))
+        frames = tuple(
+            f"Extract {event.type.value}: key={event.key}" for event in extracted
+        )
+        return LabRun(
+            frames=(*frames, "Event heap empty"),
+            counters=(("insertions", 3), ("extractions", 3)),
+            result=f"order={tuple(event.event_id for event in extracted)}",
+        )
+
+    @staticmethod
+    def _standings() -> tuple[ChampionshipStanding, ...]:
+        return tuple(
+            ChampionshipStanding(
+                racer_id=racer_id,
+                racer_name=f"Racer {racer_id}",
+                points=points,
+                wins=racer_id % 2,
+                sum_finish_positions=10 + racer_id,
+                best_fastest_lap=40.0 + racer_id,
+                races_entered=3,
+            )
+            for racer_id, points in ((0, 45), (1, 68), (2, 45), (3, 61), (4, 18))
+        )
+
+    def _sort_run(self, function: object) -> LabRun:
+        result = function(self._standings(), compare_championship_standings)  # type: ignore[operator]
+        frames = tuple(
+            f"Rank {index + 1}: {standing.racer_name} ({standing.points} pts)"
+            for index, standing in enumerate(result.items)
+        )
+        return LabRun(
+            frames=(*frames, "Ranking complete"),
+            counters=(("comparisons", result.comparisons),),
+            result=f"order={tuple(standing.racer_id for standing in result.items)}",
+        )
+
+    def _run_merge(self) -> LabRun:
+        return self._sort_run(merge_sort)
+
+    def _run_quick(self) -> LabRun:
+        return self._sort_run(quick_sort)
+
+    def _run_heap_sort(self) -> LabRun:
+        return self._sort_run(heap_sort)
+
+
+def _format_trace(step: TraceStep) -> str:
+    parts = [step.algorithm.upper(), step.action]
+    if step.vertex_id is not None:
+        parts.append(f"v={step.vertex_id}")
+    if step.neighbor_id is not None:
+        parts.append(f"to={step.neighbor_id}")
+    if step.edge_id is not None:
+        parts.append(f"edge={step.edge_id}")
+    if step.value is not None:
+        parts.append(f"value={step.value:.4f}")
+    if step.frontier:
+        parts.append(f"frontier={step.frontier[:8]}")
+    return " | ".join(parts)

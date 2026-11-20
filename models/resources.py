@@ -62,6 +62,7 @@ def edge_fuel_required(
     edge: Edge, rules: ResourceRules = DEFAULT_RESOURCE_RULES
 ) -> float:
     """Return base edge fuel after the Section 4.3 difficulty multiplier."""
-    multiplier = 1.0 + rules.fuel_difficulty_step * (edge.difficulty - 1)
+    effective_difficulty = min(5, edge.difficulty + edge.difficulty_modifier)
+    multiplier = 1.0 + rules.fuel_difficulty_step * (effective_difficulty - 1)
     return float(edge.fuel_cost) * multiplier
 
