@@ -196,3 +196,9 @@ Test-infrastructure evidence: `pytest.ini` keeps pytest temporary and cache
 artifacts in ignored project-local directories, avoiding Windows account/ACL
 conflicts without changing the mandatory test coverage mapped above. The
 post-repair full regression result is recorded in `docs/PROGRESS.md`.
+
+Final refreshed evidence is consolidated in
+`docs/FINAL_IMPLEMENTATION_REPORT.md`. The authoritative 14-page PDF was read
+in full during that refresh; matrix verdicts remain unchanged: mandatory code,
+tests, experiments and local executable evidence pass, while the Section 9.2
+technical report/PDF and final identity-based archive remain unresolved.

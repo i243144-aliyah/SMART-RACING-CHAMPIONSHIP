@@ -74,3 +74,8 @@ Stage 8 used the implemented cost references, weights, restriction factors,
 resource rules, event ordering, and championship comparator without tuning.
 Subsequent changes to any of them require new result datasets.
 
+The final complete-project audit read the original 14-page PDF and introduced
+no new gameplay or algorithm decision. Existing defaults and approval gates
+therefore remain unchanged; the refresh only adds evidence and a consolidated
+implementation report.
+

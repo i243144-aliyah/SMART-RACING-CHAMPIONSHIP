@@ -1,8 +1,11 @@
 # Stage 9 Final Mandatory-Requirement Audit
 
 Audit date: 21 November 2026. The complete `PROJECT_REQUIREMENTS.md` was read
-for this audit. `Project.pdf` was not needed because the Markdown resolved the
-requirements examined here.
+for this audit. In the final independent refresh, all 14 pages of `Project.pdf`
+were also extracted and read at the user's request; no substantive conflict
+with the Markdown transcription was found. See
+`docs/FINAL_IMPLEMENTATION_REPORT.md` for the consolidated implementation and
+deliverable report.
 
 ## Verdict definitions
 
