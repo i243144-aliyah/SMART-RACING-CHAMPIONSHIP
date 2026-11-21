@@ -11,11 +11,17 @@ from algorithms.dfs import analyze_dfs
 from algorithms.shortest_paths import a_star, dijkstra
 from data.tracks import load_predefined_circuits
 from engine.championship import Championship
+from engine.resource_planner import (
+    PickupBudget,
+    PickupRequest,
+    recommend_nitro_pickups,
+)
 from engine.race import RaceEngine
 from engine.routing import plan_checkpoint_route
 from models.costs import CostModel, CostPreset
 from models.graph import EdgeStatus, VertexType
 from models.race import RaceCommandType, RaceConfig
+from models.resources import DEFAULT_RESOURCE_RULES
 from ui.lab import AlgorithmLabController, LAB_ALGORITHMS
 from ui.rendering import CAR_COLORS, draw_graph, draw_racers, edge_visual_state
 from ui.theme import (
@@ -273,6 +279,27 @@ class TrackExplorerScreen(BaseScreen):
             )
             for preset in CostPreset
         }
+        pickup_requests = tuple(
+            PickupRequest(vertex.id, benefit=10)
+            for vertex in graph.vertices()
+            if vertex.type is VertexType.NITRO_PICKUP
+        )
+        pickup_budget = PickupBudget(capacity=300)
+        self.resource_recommendations = {
+            method: recommend_nitro_pickups(
+                graph,
+                circuit.start_vertex_id,
+                checkpoints,
+                circuit.finish_vertex_id,
+                pickup_requests,
+                pickup_budget,
+                CostModel.from_preset(CostPreset.BALANCED),
+                starting_fuel=DEFAULT_RESOURCE_RULES.fuel_capacity,
+                starting_nitro_charges=0,
+                method=method,
+            )
+            for method in ("dp", "greedy")
+        }
         if self.dfs_result.alternative_paths:
             self.alternative_index %= len(self.dfs_result.alternative_paths)
         else:
@@ -389,8 +416,24 @@ class TrackExplorerScreen(BaseScreen):
             color = ACCENT if preset is self.preset else TEXT
             text(surface, self.manager.fonts.small, f"{preset.value.title():8} {value}", (x, y), color=color)
             y += 22
-        y += 5
-        for line in wrap_lines(self.manager.fonts.small, self.message, side.width - 28)[:2]:
+        recommendation_parts = []
+        for method, recommendation in self.resource_recommendations.items():
+            selected = ",".join(
+                str(item.id) for item in recommendation.selection.selected_items
+            ) or "none"
+            state = "feasible" if recommendation.accepted else "rejected"
+            recommendation_parts.append(
+                f"{method.upper()} {selected}/{recommendation.selection.total_benefit} {state}"
+            )
+        text(
+            surface,
+            self.manager.fonts.small,
+            "Pickups: " + " | ".join(recommendation_parts),
+            (x, y),
+            color=GOOD,
+        )
+        y += 25
+        for line in wrap_lines(self.manager.fonts.small, self.message, side.width - 28)[:1]:
             text(surface, self.manager.fonts.small, line, (x, y), color=MUTED)
             y += 20
         draw_focus_help(surface, self.manager.fonts.small, "Mouse: source/destination • A alternative • P preset • ←/→ circuit • Tab/Enter actions")

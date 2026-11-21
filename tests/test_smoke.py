@@ -6,6 +6,7 @@ import importlib
 
 import pytest
 
+from main import main
 from ui.app import run_app
 
 
@@ -24,4 +25,8 @@ def test_headless_window_initializes_and_quits_cleanly() -> None:
 def test_invalid_frame_limit_is_rejected() -> None:
     with pytest.raises(ValueError, match="at least 1"):
         run_app(max_frames=0, headless=True)
+
+
+def test_packaged_entry_point_supports_deterministic_smoke_mode() -> None:
+    assert main(("--headless-smoke",)) == 0
 

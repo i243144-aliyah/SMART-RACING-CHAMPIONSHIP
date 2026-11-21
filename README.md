@@ -2,14 +2,14 @@
 
 Smart Racing Championship is a Python 3.12, Pygame-based university Design
 and Analysis of Algorithms project. This repository is currently at **Stage
-8**: the requirements/architecture foundation, graph and route models, BFS,
+9 final audit**: the requirements/architecture foundation, graph and route models, BFS,
 DFS, Dijkstra, A*, 0/1 Knapsack, greedy selection, Kruskal MST, constrained
 backtracking, checkpoint-aware routing, fuel/nitro rules, deterministic event
 handling, three validated predefined circuits, a deterministic four-racer
 headless simulation, championship scoring, manual Merge/Quick/Heap Sort,
 heap-based top-k standings, five integrated Pygame screens, and all five
-reproducible experimental studies are present. Final report assembly and
-packaging remain later-stage work.
+reproducible experimental studies are present. The Windows executable is built
+and smoke-tested locally; final report/identity/archive assembly remains open.
 
 ## Requirements
 
@@ -54,6 +54,19 @@ The runner uses a fixed seed, one untimed warm-up, five measured runs, separate
 correctness checks, and exports raw CSV, statistical summaries, environment
 metadata, per-study reports, and offline PNG charts. See
 `experiments/README.md` for timing boundaries and the smaller smoke profile.
+
+## Package and verify
+
+From the activated Python 3.12 environment:
+
+```powershell
+python -m PyInstaller --noconfirm --clean --onefile --name SmartRacingChampionship main.py
+.\dist\SmartRacingChampionship.exe --headless-smoke
+```
+
+The smoke mode initializes the same five-screen application using SDL's dummy
+video driver, draws one frame, and exits cleanly. This verifies the executable
+on the build machine only; it is not a cross-machine compatibility claim.
 
 Automated UI tests use SDL's dummy video driver and exercise all five screens,
 navigation, a complete race, dynamic effects, Lab traces, and standings. They

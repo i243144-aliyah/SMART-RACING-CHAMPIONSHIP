@@ -4,6 +4,11 @@ Source: the complete `PROJECT_REQUIREMENTS.md` transcription, audited for Stage
 1 on 18 November 2026. The Markdown specification remains authoritative; this
 matrix summarizes it and does not override it.
 
+Stage 9 final verdicts are recorded per mandatory ID in
+`docs/FINAL_AUDIT.md` using only **PASS**, **FAIL**, **MISSING**, or
+**BLOCKED**. Those verdicts supersede the lifecycle statuses below for final
+acceptance. Unresolved work is consolidated in `docs/REMAINING_ISSUES.md`.
+
 ## Legend
 
 - Classification: **Mandatory**, **Default/recommended**, or **Bonus**.
@@ -21,7 +26,7 @@ matrix summarizes it and does not override it.
 |---|---|---|---|---|---|---|
 | R1-01 | 1 | Submit one correctly named ZIP through Google Classroom; one member submits. | Mandatory | Team / delivery | Final archive checklist and filename inspection | External |
 | R1-02 | 1 | Group has at most three actual members; all contribute, understand implementation, and attend demo/viva. | Mandatory | Team | Contribution record and attendance | External |
-| R1-03 | 1 | Supply functional executable, source, assets, setup/run instructions, report, and experimental results. | Mandatory | Whole project, `README.md`, `docs/`, packaging | Stage 8 exports complete; final executable/report packaging pending | Partial |
+| R1-03 | 1 | Supply functional executable, source, assets, setup/run instructions, report, and experimental results. | Mandatory | Whole project, `README.md`, `docs/`, packaging | executable/source/instructions/experiments PASS; technical report MISSING | MISSING |
 | R1-04 | 1 | Check archive for missing/corrupt/malicious files and submission errors. | Mandatory | Delivery process | Clean extraction, hashes/import/test/package checks | External |
 | R1-05 | 1 | Do not copy other groups' code; acknowledge permitted third-party libraries/assets. | Mandatory | Team/report | Attribution and source audit | External |
 | R1-06 | 1 | Late work follows only official course policy; no invented exception. | Mandatory | Team | Submission-time check | External |
@@ -38,7 +43,7 @@ matrix summarizes it and does not override it.
 | R2-05 | 2.1 Screen 5 | Dashboard shows results, standings, statistics, and top-k using all three sorts and priority queue. | Mandatory | `ui/screens.py`, championship engine | race history and cross-sort/top-k test | Implemented (manual visual pending) |
 | R2-06 | 2.1 | All listed functionality remains accessible even if screens are combined visually. | Mandatory | `ui/` | all-five registry/navigation test plus manual checklist | Implemented (manual checklist pending) |
 | R2-07 | 2.2 | Championship flow supports mode/circuit selection, inspection, race, results/points, common-comparator leaderboard updates, repeated races, and champion declaration. | Mandatory | `engine/`, `ui/` | UI flow and authoritative three-race engine tests | Implemented (manual visual pending) |
-| R2-08 | 2.3 | Planning uses exploration/routing/resource recommendations; racing processes events/graph changes/rerouting; review uses sort/top-k. | Mandatory | `engine/`, `algorithms/`, `ui/` | race event/reroute integration passes; review stage pending | Partial |
+| R2-08 | 2.3 | Planning uses exploration/routing/resource recommendations; racing processes events/graph changes/rerouting; review uses sort/top-k. | Mandatory | `engine/`, `algorithms/`, `ui/` | Track Explorer production DP/greedy recommendations; race event/reroute and dashboard sort/top-k tests | Implemented |
 | R2-09 | 2.3 | Expose strategic choices: short/difficult vs long/safe, nitro timing, shortcut value, refuelling, and closure recovery. | Mandatory | `engine/`, `ui/` | presets, alternatives, numbered routes and resource commands | Implemented (manual visual pending) |
 | R3-01 | 3.1 | Represent each circuit as adjacency-list graph `G=(V,E)` with sparse `O(V+E)` storage. | Mandatory | `models/graph.py` | graph adjacency and sparse-structure tests | Implemented |
 | R3-02 | 3.1 | Vertex has unique integer ID, coordinates, enumerated type, optional checkpoint order, and active service flag. | Mandatory | `models/graph.py` | boundary/model validation tests | Implemented |
@@ -50,9 +55,9 @@ matrix summarizes it and does not override it.
 | R3-08 | 3.2 | RaceResult and ChampionshipEntry contain every specified result/standing field. | Mandatory | `models/championship.py` | scoring, timing, comparator and dashboard-history tests | Implemented |
 | R3-09 | 3.2 | Event contains ID, type, trigger time, priority, insertion sequence, target, duration, cancelled state. | Mandatory | `models/events.py` | event validation/priority/queue tests | Implemented |
 | R3-10 | 3.3 | Use documented normalized non-negative scalar `wdD+wtT+wfF+wrR+woO`; all weights non-negative. | Mandatory | `models/costs.py` | normalization/non-negativity/oracle tests | Implemented |
-| R3-11 | 3.3 | Display exactly the same scalar cost optimized by routing. | Mandatory | `models/costs.py`, future UI | structured result scalar is shared; UI display test pending | Partial |
+| R3-11 | 3.3 | Display exactly the same scalar cost optimized by routing. | Mandatory | `models/costs.py`, `ui/screens.py` | Track Explorer renders production route-result scalar values | Implemented |
 | R3-12 | 3.3 | Provide Balanced, Speed, Economy, Safety presets with stated emphases and rationale. | Mandatory | `models/costs.py` | preset sum and route-selection tests | Implemented |
-| R3-13 | 3.3 | At least one circuit chooses different routes under different presets. | Mandatory | `data/tracks/`, tests | synthetic Speed/Economy proof passes; final circuit pending | Partial |
+| R3-13 | 3.3 | At least one circuit chooses different routes under different presets. | Mandatory | `data/tracks/`, tests | `test_final_circuit_inventory_presets_and_optimal_routes` proves shipped Desert/Forest divergence | Implemented |
 | R4-01 | 4.1 | Three distinct playable topologies include intersections, alternatives, >=1 cycle, >=1 dead end, several difficulties, fuel/nitro services, obstacles/closures, and multiple laps. | Mandatory | `data/tracks/`, `generation/validator.py` | topology, route, return, closure and fuel validation | Implemented |
 | R4-02 | 4.2 | All racers start at start vertex with full fuel/configured nitro. | Mandatory | `engine/race.py` | four-racer initialization/full-race test | Implemented |
 | R4-03 | 4.2 | Fixed laps; count lap only after checkpoints in order and lap boundary crossing. | Mandatory | `engine/race.py` | two-lap completion and transition tests | Implemented |
@@ -82,13 +87,13 @@ matrix summarizes it and does not override it.
 | R4-27 | 4.6 | Shared total championship order: points desc, wins desc, sum positions asc, best fastest lap asc, racer ID asc. | Mandatory | `engine/championship.py` | every tie level, missing lap, and final-ID tests | Implemented |
 | R5-01 | 5.1 | BFS uses queue/visited/parent for reachability and minimum-edge path in `O(V+E)` time/`O(V)` auxiliary space. | Mandatory | `algorithms/bfs.py` | connected/disconnected/branch/singleton tests | Implemented |
 | R5-02 | 5.1 | DFS supports traversal, cycles, components, dead ends in `O(V+E)` per traversal and bounded alternative simple paths. | Mandatory | `algorithms/dfs.py` | cyclic/component/dead-end/bound tests | Implemented |
-| R5-03 | 5.1 | Allow any start/destination; show reachable checkpoints/unreachable results; support cycles, dead ends, branches, disconnected graph. | Mandatory | algorithms and future planner UI | algorithm result tests pass; UI pending | Partial |
+| R5-03 | 5.1 | Allow any start/destination; show reachable checkpoints/unreachable results; support cycles, dead ends, branches, disconnected graph. | Mandatory | algorithms and Track Explorer | source/destination UI selection plus graph/search edge-case tests | Implemented |
 | R5-04 | 5.1 | Use given definitions for dead end and alternative; document count/path-length bound because enumeration may be exponential. | Mandatory | `algorithms/dfs.py`, decisions | definition and bound tests | Implemented |
 | R5-05 | 5.1 | BFS minimizes edges, not distance/cost; no unreachable crash/loop. | Mandatory | `algorithms/bfs.py` | BFS-vs-Dijkstra and unreachable tests | Implemented |
 | R5-06 | 5.2 | Dijkstra gives optimal paths for non-negative scalar costs using suitable custom binary heap, target complexity `O((V+E)logV)`. | Mandatory | `algorithms/shortest_paths.py`, `algorithms/heap.py` | exhaustive small-graph oracle | Implemented |
 | R5-07 | 5.2 | A* returns optimal cost under documented admissible heuristic/closed-set policy; use proven scalar lower bound or zero. | Mandatory | `algorithms/shortest_paths.py` | Dijkstra/oracle agreement and reopening test | Implemented |
 | R5-08 | 5.2 | Route checkpoint-aware legs in order; replan from current state after closure/cost update; never skip remaining checkpoint. | Mandatory | `engine/checkpoints.py`, `engine/routing.py` | out-of-order pass and live-change tests | Implemented |
-| R5-09 | 5.2 | Show distance, estimated time, exact cost, and compare >=2 candidates. | Mandatory | structured route results and future UI | result metrics pass; visual comparison pending | Partial |
+| R5-09 | 5.2 | Show distance, estimated time, exact cost, and compare >=2 candidates. | Mandatory | route results and Track Explorer | Dijkstra/A*/alternative/four-preset metrics rendered from production results | Implemented |
 | R5-10 | 5.2 | Test source=target, unreachable, blocked, equal/zero costs, long route, immediate recalculation. | Mandatory | `tests/` | complete routing edge-case suite | Implemented |
 | R5-11 | 5.2 | Export expanded vertices, relaxed edges, heap operations, path cost, runtime; do not require A* fewer expansions always. | Mandatory | `algorithms/shortest_paths.py`, `experiments/studies.py` | Experiment 2 raw/summary export and cost-agreement check | Implemented |
 | R5-12 | 5.3 | 0/1 knapsack DP uses explicit integer scalar cost/budget, each item once, stated recurrence/base cases, reconstruction, `O(mB)` behavior. | Mandatory | `algorithms/dp.py` | exhaustive oracle/reconstruction/state-count tests | Implemented |
@@ -117,7 +122,7 @@ matrix summarizes it and does not override it.
 | R6-10 | 6 #10 | Merge Sort is primary championship ranking. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Implemented |
 | R6-11 | 6 #11 | Quick Sort is alternate ranking/comparison. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Implemented |
 | R6-12 | 6 #12 | Heap Sort is third ranking implementation. | Mandatory | `algorithms/sorting.py` | R5-23/R5-25 tests | Implemented |
-| R6-13 | 6 | Report distinguishes assessed algorithms from supporting data structures. | Mandatory | report | report checklist | Planned |
+| R6-13 | 6 | Report distinguishes assessed algorithms from supporting data structures. | Mandatory | report | final artifact scan in `docs/FINAL_AUDIT.md` | MISSING |
 | R7-01 | 7 general | Use multiple sizes and repeated runs (recommended >=5 after warm-up); consistent runtime conditions; mean and useful median/stddev. | Mandatory + recommended count | `experiments/harness.py`, `experiments/output.py` | repetition validation; raw and summary export test | Implemented |
 | R7-02 | 7 general | Same machine/build/interpreter/instances; exclude rendering/I/O/delays; state initialization boundary; correctness outside timing; publish raw data. | Mandatory | `experiments/harness.py`, `experiments/README.md` | setup-boundary test; config/environment/raw CSV exports | Implemented |
 | R7-03 | Exp 1 | BFS/DFS: vary V/E sparse/dense; runtime, visited, examined; verify BFS/DFS correctness; discuss `O(V+E)`. | Mandatory | `experiments/studies.py::experiment_1`, `algorithms/dfs.py` | independent BFS-distance/Kahn-cycle checks; full DFS-analysis counter test; report table | Implemented |
@@ -132,25 +137,25 @@ matrix summarizes it and does not override it.
 | R9-04 | 9.1 Events | Cover simultaneous/ties, cancellation, expiration, missing target, overlapping effects. | Mandatory | `tests/test_events.py` | complete Stage 4 event edge-case suite | Implemented |
 | R9-05 | 9.1 Sorting | Cover empty/single, random, sorted, reverse, duplicate records with same comparator. | Mandatory | `tests/test_championship.py`, `tests/test_experiments.py` | manual-sort oracle/empty/singleton tests and four-distribution experiment checks | Implemented |
 | R9-06 | 9.1 Integration | Cover complete race, multiple laps, ordered checkpoints, DNF, closure, standings. | Mandatory | race/championship tests | three complete snapshots aggregate; incomplete snapshot rejected atomically | Implemented |
-| R9-07 | 9.2.1 | Report title page: project/course/section/members/registration numbers. | Mandatory | report/team | report checklist | Planned |
-| R9-08 | 9.2.2 | Report introduction and problem statement. | Mandatory | report | report checklist | Planned |
-| R9-09 | 9.2.3 | Report architecture and game flow. | Mandatory | report, `docs/ARCHITECTURE.md` | report checklist | Documented |
-| R9-10 | 9.2.4 | Report models, assumptions, normalization, game rules. | Mandatory | report, decisions | report checklist | Planned |
-| R9-11 | 9.2.5 | Report pseudocode, structures, correctness, complexity. | Mandatory | report | report checklist | Planned |
-| R9-12 | 9.2.6 | Report where each algorithm integrates into gameplay. | Mandatory | report, trace matrix | report checklist | Planned |
-| R9-13 | 9.2.7 | Report testing strategy, cases, results. | Mandatory | report/tests | report checklist | Planned |
-| R9-14 | 9.2.8 | Report all five studies with tables/charts/interpretation. | Mandatory | generated experiment reports; final report | five complete study reports/charts exist; final-report integration pending | Partial |
-| R9-15 | 9.2.9 | Report limitations, completed bonus challenges, future work. | Mandatory | report | report checklist | Planned |
-| R9-16 | 9.2.10 | Report conclusion and references/acknowledgements for permitted assets/libraries. | Mandatory | report | attribution checklist | Planned |
-| R9-17 | 9.3 | Deliver executable game and source. | Mandatory | packaging/whole project | packaged launch + source audit | Planned |
-| R9-18 | 9.3 | Deliver required assets and installation/execution README. | Mandatory | assets, `README.md` | clean-machine setup audit | Skeleton |
-| R9-19 | 9.3 | Deliver technical report PDF. | Mandatory | report | PDF opens/content checklist | Planned |
-| R9-20 | 9.3 | Deliver integrated same-code algorithm visualization. | Mandatory | UI/algorithms | lab/game identity test | Planned |
+| R9-07 | 9.2.1 | Report title page: project/course/section/members/registration numbers. | Mandatory | report/team | identity unavailable and report absent | BLOCKED |
+| R9-08 | 9.2.2 | Report introduction and problem statement. | Mandatory | report | final artifact scan | MISSING |
+| R9-09 | 9.2.3 | Report architecture and game flow. | Mandatory | report, `docs/ARCHITECTURE.md` | source material exists; final report section absent | MISSING |
+| R9-10 | 9.2.4 | Report models, assumptions, normalization, game rules. | Mandatory | report, decisions | source material exists; final report section absent | MISSING |
+| R9-11 | 9.2.5 | Report pseudocode, structures, correctness, complexity. | Mandatory | report | final artifact scan | MISSING |
+| R9-12 | 9.2.6 | Report where each algorithm integrates into gameplay. | Mandatory | report, trace matrix | evidence exists; final report section absent | MISSING |
+| R9-13 | 9.2.7 | Report testing strategy, cases, results. | Mandatory | report/tests | evidence exists; final report section absent | MISSING |
+| R9-14 | 9.2.8 | Report all five studies with tables/charts/interpretation. | Mandatory | generated experiment reports; final report | standalone studies PASS; final report integration absent | MISSING |
+| R9-15 | 9.2.9 | Report limitations, completed bonus challenges, future work. | Mandatory | report | final artifact scan | MISSING |
+| R9-16 | 9.2.10 | Report conclusion and references/acknowledgements for permitted assets/libraries. | Mandatory | report | final artifact scan | MISSING |
+| R9-17 | 9.3 | Deliver executable game and source. | Mandatory | packaging/whole project | PyInstaller executable returned 0 for packaged `--headless-smoke`; source present | PASS |
+| R9-18 | 9.3 | Deliver required assets and installation/execution README. | Mandatory | original vector visuals, `README.md` | setup/run/test/experiment/package instructions and source audit | PASS |
+| R9-19 | 9.3 | Deliver technical report PDF. | Mandatory | report | repository artifact scan | MISSING |
+| R9-20 | 9.3 | Deliver integrated same-code algorithm visualization. | Mandatory | UI/algorithms | `test_final_five_screens_and_twelve_shared_algorithm_families` plus trace tests | PASS |
 | R9-21 | 9.3 | Deliver experimental results and raw result files. | Mandatory | tracked `experiments/results/latest/` | 850-row standard raw export plus summaries/charts/environment/configuration | Implemented |
-| R9-22 | 9.3 | Deliver one correctly named ZIP. | Mandatory | team/delivery | archive audit | External |
-| S1-01 | Stage 1 prompt | Required folder/package skeleton, `main.py`, dependencies, `.gitignore`, README, minimal clean-quit Pygame window. | Mandatory for Stage 1 | repository root/packages/UI | `tests/test_smoke.py`, structure/import checks | Skeleton |
-| S1-02 | Stage 1 prompt | Use Python 3.12 environment and record installed versions truthfully. | Mandatory for Stage 1 | `.venv312`, progress report | interpreter/version commands | Skeleton |
-| S1-03 | Stage 1 prompt | Preserve `AGENTS.md` and `PROJECT_REQUIREMENTS.md`; do not parse PDF by default. | Mandatory for Stage 1 | repository process | git diff/hash inspection | Documented |
+| R9-22 | 9.3 | Deliver one correctly named ZIP. | Mandatory | team/delivery | registration/section data and final archive unavailable | BLOCKED |
+| S1-01 | Stage 1 prompt | Required folder/package skeleton, `main.py`, dependencies, `.gitignore`, README, minimal clean-quit Pygame window. | Mandatory for Stage 1 | repository root/packages/UI | `tests/test_smoke.py`, structure/import and packaged-entry checks | PASS |
+| S1-02 | Stage 1 prompt | Use Python 3.12 environment and record installed versions truthfully. | Mandatory for Stage 1 | `.venv312`, progress report | Python/dependency version commands | PASS |
+| S1-03 | Stage 1 prompt | Preserve `AGENTS.md` and `PROJECT_REQUIREMENTS.md`; do not parse PDF by default. | Mandatory for Stage 1 | repository process | Stage 9 source audit; Markdown resolved all requirements | PASS |
 | S5-01 | Stage 5 prompt | Fixed-step simulation independent of frame partitioning with explicit same-time ordering. | Mandatory for Stage 5 | `engine/race.py` | identical replay plus non-grid event/arrival and exact-deadline regressions | Implemented |
 | S5-02 | Stage 5 prompt | Human command API for route, replan, nitro and refuel; later UI consumes it. | Mandatory for Stage 5 | `models/race.py`, `engine/race.py` | route/checkpoint, nitro and refuel command tests | Implemented |
 | S5-03 | Stage 5 prompt | Headless four-racer multi-lap demonstration covering opponents, events, recovery, finish and DNF. | Mandatory for Stage 5 | `run_headless_demo`, tests | complete Harbor race and focused scenarios | Implemented |

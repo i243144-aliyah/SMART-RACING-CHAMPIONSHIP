@@ -74,6 +74,12 @@ def test_track_explorer_shows_algorithms_presets_and_selectable_alternative(
     assert explorer.bfs_result.found is True
     assert explorer.dfs_result.alternative_paths
     assert set(explorer.preset_routes) == set(CostPreset)
+    assert set(explorer.resource_recommendations) == {"dp", "greedy"}
+    assert all(
+        recommendation.base_route.found
+        and recommendation.selection.total_cost <= recommendation.budget.capacity
+        for recommendation in explorer.resource_recommendations.values()
+    )
     before = explorer.alternative_index
     explorer.activate("alternative")
     assert explorer.alternative_index != before or len(explorer.dfs_result.alternative_paths) == 1

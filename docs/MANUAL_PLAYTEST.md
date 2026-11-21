@@ -1,9 +1,23 @@
-# Stage 7 Manual Play-Test Checklist
+# Stage 9 Manual GUI Verification Checklist
 
 This checklist is intentionally separate from automated dummy-driver tests.
 Items must be checked only after observation on a real display with real input.
-The initial Stage 7 implementation has **not yet been manually observed**, so
-all boxes remain unchecked until a tester records a run.
+The application has **not yet been manually observed on a real display**, so
+all manual boxes remain unchecked until a tester records a run.
+
+## Automated checks actually performed — 21 November 2026
+
+- [x] SDL dummy-video tests registered, reached and drew all five screens.
+- [x] Automated keyboard/mouse events exercised navigation, settings, route
+  choice, dynamic effects, Lab controls, dashboard controls and clean quit.
+- [x] An automated UI-managed Quick Race completed and recorded results.
+- [x] All 12 Lab entries used their production implementation and bounded
+  traces.
+- [x] The PyInstaller executable initialized the same five-screen application,
+  drew one dummy-video frame and exited 0 with `--headless-smoke`.
+
+These checks prove deterministic functionality only. They do not check the
+visual/manual items below.
 
 ## Environment
 

@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Stage 8 — five reproducible experiments complete; real-display Stage 7 manual checklist remains pending execution.
+Stage 9 — final mandatory audit and integration QA complete; project remains not submission-complete because report/manual/team/archive gates are unresolved.
 
 ## Completed in Stage 1
 
@@ -1368,3 +1368,78 @@ linear validation scan.
 
 Stage 8 is acceptance-complete after these corrections. No later stage was
 started.
+
+## Stage 9 final requirements audit — 21 November 2026
+
+Read the complete `PROJECT_REQUIREMENTS.md` and audited all 139 mandatory
+traceability IDs. Final verdicts and exact evidence are in
+`docs/FINAL_AUDIT.md`; unresolved work is consolidated in
+`docs/REMAINING_ISSUES.md`.
+
+### Mandatory verdict summary
+
+| Verdict | Count | Meaning in this audit |
+|---|---:|---|
+| PASS | 120 | Inspected implementation/artifact plus executable evidence. |
+| FAIL | 0 | No verified mandatory behavior contradicts the specification. |
+| MISSING | 12 | Technical-report structure/PDF and dependent complete-deliverable rows are absent. |
+| BLOCKED | 7 | Team identity/contribution/submission, real-display or final-archive evidence requires user/external action. |
+
+The project is therefore **not submission-complete** despite passing automated
+implementation QA.
+
+### Defect found and smallest fix
+
+The final integration audit found that DP and greedy recommendation algorithms
+were implemented and tested but not invoked by gameplay/user-facing planning;
+only the Algorithm Lab and tests called them. Track Explorer now calls the
+authoritative `recommend_nitro_pickups` workflow for both methods against the
+current circuit/checkpoint/service/fuel state and displays selected pickup IDs,
+benefit and physical feasibility. No selection logic was copied into UI. A UI
+regression asserts both production methods and their feasible scalar budgets.
+
+### New final regressions
+
+`tests/test_final_audit.py` now proves:
+
+- exactly three distinct validator-approved circuits with >=10 checkpoints and
+  >=2 shortcuts each;
+- at least one shipped circuit changes route across cost presets;
+- checkpoint-aware A* and Dijkstra return equal optimal scalar cost for all
+  three circuits and all four presets;
+- exactly five screen IDs and all 12 Lab entries with exact production callable
+  identity;
+- two independently constructed complete three-race championships produce
+  identical snapshots, events, racer strategies and standings.
+
+### Executable evidence
+
+Built with Python 3.12.10 and PyInstaller 6.22.3:
+
+`python -m PyInstaller --noconfirm --clean --onefile --name SmartRacingChampionship main.py`
+
+`dist/SmartRacingChampionship.exe --headless-smoke` returned **exit 0** on the
+Windows 11 AMD64 build machine. Size: **27,809,373 bytes**. SHA-256:
+`22E225C9D8946603BD4882EE018394ED4272C011D07F192153A6267D77898536`.
+No cross-machine claim is made.
+
+### Final automated evidence
+
+- Dedicated complete championship replay: **1 passed in 0.74s**.
+- Full regression suite: **134 passed in 12.25s**.
+- Byte compilation: exit code 0, no diagnostics.
+- `pip check`: `No broken requirements found.`
+- Experiment export: **850 rows**, zero rows with `correct != True`.
+- Mandatory-matrix self-audit: **139 required IDs, 139 verdict rows, zero
+  missing/extra IDs**.
+- Source boundaries: no Pygame imports below UI; no `heapq`, NetworkX,
+  `sorted()` or `.sort()` substitution in assessed algorithms.
+
+### Manual/external evidence
+
+`docs/MANUAL_PLAYTEST.md` now separates five automated checks actually
+performed from all unchecked real-display actions. Real-display usability,
+cross-machine executable behavior, team identities/contributions, the complete
+technical-report PDF, final correctly named ZIP and Classroom submission remain
+unverified. Stage 9 stops with those gates explicit rather than claiming full
+completion.
