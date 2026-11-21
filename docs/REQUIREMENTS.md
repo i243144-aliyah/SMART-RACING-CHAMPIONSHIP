@@ -191,3 +191,8 @@ even if automatic generation as a polished user-facing feature is not selected.
   R4-02 through R4-27.
 - Section 9 edge cases, report sections, and deliverables are explicitly mapped.
 - Section 8 is separated above and is not silently promoted to mandatory scope.
+
+Test-infrastructure evidence: `pytest.ini` keeps pytest temporary and cache
+artifacts in ignored project-local directories, avoiding Windows account/ACL
+conflicts without changing the mandatory test coverage mapped above. The
+post-repair full regression result is recorded in `docs/PROGRESS.md`.

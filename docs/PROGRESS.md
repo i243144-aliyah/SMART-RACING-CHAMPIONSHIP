@@ -1443,3 +1443,18 @@ cross-machine executable behavior, team identities/contributions, the complete
 technical-report PDF, final correctly named ZIP and Classroom submission remain
 unverified. Stage 9 stops with those gates explicit rather than claiming full
 completion.
+
+## Post-audit pytest environment repair (2026-11-21)
+
+A user test run reported 133 passes, one fixture setup error, and two cache
+warnings. The failing paths were owned by a separate restricted Windows tool
+account: `%TEMP%\pytest-of-Aliyah_NB` and the legacy repository
+`.pytest_cache`. Application code and test assertions were not implicated.
+
+Added `pytest.ini` so pytest uses ignored repository-local
+`.pytest-user-tmp` and `.pytest-user-cache` paths. Verification used separate
+tool-only paths to leave the configured paths available for the user's first
+normal run: `python -m pytest --basetemp=.pytest-codex-tmp -o
+cache_dir=.pytest-codex-cache` — **134 passed in 14.30s**, with no warnings.
+The final exact user command, `.venv312\Scripts\python.exe -m pytest`, then
+completed with **134 passed in 11.81s**, also with no warnings.
