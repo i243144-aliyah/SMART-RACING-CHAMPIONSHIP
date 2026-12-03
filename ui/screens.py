@@ -23,6 +23,7 @@ from models.graph import EdgeStatus, VertexType
 from models.race import RaceCommandType, RaceConfig
 from models.resources import DEFAULT_RESOURCE_RULES
 from ui.lab import AlgorithmLabController, LAB_ALGORITHMS
+from ui.hud import draw_race_panel
 from ui.rendering import CAR_COLORS, draw_graph, draw_racers, edge_visual_state
 from ui.theme import (
     ACCENT,
@@ -566,40 +567,16 @@ class RacingScreen(BaseScreen):
                     f"{index + 1}: edge {edge.id} to vertex {arc.to_id} • {state}{shortcut} • cost {cost:.4f}",
                     (row.x + 5, row.y + 3),
                 )
-        x = self.graph_rect.right + 14
-        info = pygame.Rect(x, 76, surface.get_width() - x - 20, 438)
-        panel(surface, info, alternate=True)
-        text(surface, self.manager.fonts.heading, self.manager.circuit.name, (x + 12, 88), color=ACCENT_2)
-        text(surface, self.manager.fonts.body, f"Time {snapshot.simulation_time:6.2f}s   Lap target {engine.config.laps}", (x + 12, 124))
-        y = 160
-        for racer in snapshot.racers:
-            status = "FIN" if racer.finished else "DNF" if racer.dnf else f"L{racer.lap + 1} CP{racer.next_checkpoint_index}"
-            text(surface, self.manager.fonts.small, f"{racer.name[:15]:15} {status:7}", (x + 12, y), color=CAR_COLORS[racer.id])
-            y += 20
-            text(surface, self.manager.fonts.small, f"   fuel {racer.fuel:5.1f}  nitro {racer.nitro_charges}  edge {racer.current_edge_id}", (x + 12, y), color=MUTED)
-            y += 27
-        event_text = "No event fired yet"
-        if snapshot.event_batches:
-            trigger, event_ids = snapshot.event_batches[-1]
-            known_events = {event.event_id: event for event in self.manager.circuit.initial_events}
-            descriptions = tuple(
-                (
-                    f"{known_events[event_id].type.value}@{known_events[event_id].target_id}"
-                    if event_id in known_events
-                    else f"expiry#{event_id}"
-                )
-                for event_id in event_ids
-            )
-            event_text = f"Event @ {trigger:.1f}s: {', '.join(descriptions)}"
-        text(surface, self.manager.fonts.body, event_text, (x + 12, y + 4), color=WARNING)
-        blocked = tuple(edge.id for edge in engine.graph.edges() if edge.status is EdgeStatus.BLOCKED)
-        restricted = tuple(edge.id for edge in engine.graph.edges() if edge.status is EdgeStatus.RESTRICTED or edge.speed_cap is not None)
-        oil = tuple(edge.id for edge in engine.graph.edges() if edge.difficulty_modifier > 0)
-        text(surface, self.manager.fonts.small, f"Blocked {blocked or 'none'} • restricted {restricted or 'none'} • oil {oil or 'none'}", (x + 12, y + 34), color=MUTED)
-        for line in wrap_lines(self.manager.fonts.small, self.feedback, info.width - 24)[:2]:
-            text(surface, self.manager.fonts.small, line, (x + 12, y + 62), color=ACCENT)
-            y += 19
-        draw_focus_help(surface, self.manager.fonts.small, "Red blocked • orange restricted • pink oil • P pause • N nitro • R replan • F refuel")
+        draw_race_panel(
+            surface,
+            self.manager.fonts,
+            pygame.Rect(self.graph_rect.right + 14, 76, surface.get_width() - self.graph_rect.right - 34, 438),
+            engine,
+            snapshot,
+            self.manager.circuit,
+            self.feedback,
+        )
+        draw_focus_help(surface, self.manager.fonts.small, "P pause • N nitro • R replan • F refuel • 1-9 choose road at junctions")
 
 
 class AlgorithmLabScreen(BaseScreen):
