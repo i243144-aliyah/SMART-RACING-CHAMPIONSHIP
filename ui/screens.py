@@ -149,7 +149,7 @@ class MainMenuScreen(BaseScreen):
             ("Quit", "quit"),
         )
         self.buttons = [
-            Button(pygame.Rect(center - 180, 185 + index * 56, 360, 46), label, action)
+            Button(pygame.Rect(72, 222 + index * 54, 348, 46), label, action)
             for index, (label, action) in enumerate(labels)
         ]
         self.focus_index = 0
