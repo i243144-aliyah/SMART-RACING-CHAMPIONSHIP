@@ -397,14 +397,14 @@ class TrackExplorerScreen(BaseScreen):
                 CostModel.from_preset(self.preset).edge_cost(circuit.graph.edge(edge_id))
                 for edge_id in alternative_edges
             )
-            text(surface, self.manager.fonts.small, f"Alt {self.alternative_index + 1}: {alternative_path}", (x, y), color=(244, 114, 182))
+            text(surface, self.manager.fonts.small, f"Alt {self.alternative_index + 1}: {alternative_path}", (x, y), color=ACCENT_2)
             y += 21
-            text(surface, self.manager.fonts.small, f"Alt exact scalar cost: {alternative_cost:.5f}", (x, y), color=(244, 114, 182))
+            text(surface, self.manager.fonts.small, f"Alt exact scalar cost: {alternative_cost:.5f}", (x, y), color=ACCENT_2)
             y += 24
         if self.dijkstra_result.found:
-            text(surface, self.manager.fonts.small, f"Dijkstra: D={self.dijkstra_result.distance:.1f} T={self.dijkstra_result.estimated_time:.2f}", (x, y), color=GOOD)
+            text(surface, self.manager.fonts.small, f"Dijkstra: D={self.dijkstra_result.distance:.1f} T={self.dijkstra_result.estimated_time:.2f}", (x, y), color=ACCENT)
             y += 20
-            text(surface, self.manager.fonts.small, f"Fuel={self.dijkstra_result.fuel:.2f} exact scalar={self.dijkstra_result.scalar_cost:.5f}", (x, y), color=GOOD)
+            text(surface, self.manager.fonts.small, f"Fuel={self.dijkstra_result.fuel:.2f} exact scalar={self.dijkstra_result.scalar_cost:.5f}", (x, y), color=ACCENT)
             y += 22
             text(surface, self.manager.fonts.small, f"A*: cost={self.astar_result.scalar_cost:.5f}; expanded={self.astar_result.counters.expanded_vertices}", (x, y))
         else:
