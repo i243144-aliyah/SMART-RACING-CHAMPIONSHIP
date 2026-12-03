@@ -236,11 +236,14 @@ class TrackExplorerScreen(BaseScreen):
         self.graph_rect = pygame.Rect(20, 76, int(width * 0.64), manager.surface.get_height() - 136)
         side_x = self.graph_rect.right + 16
         side_w = width - side_x - 20
+        half = (side_w - 8) // 2
         self.buttons = [
-            Button(pygame.Rect(side_x, 548, side_w, 32), "Next Alternative [A]", "alternative"),
-            Button(pygame.Rect(side_x, 586, side_w, 32), "Start Race", "start"),
-            Button(pygame.Rect(side_x, 624, side_w, 32), "Algorithm Lab", "lab"),
-            Button(pygame.Rect(side_x, 662, side_w, 32), "Main Menu", "menu"),
+            Button(pygame.Rect(side_x, 548, half, 32), "< Circuit", "circuit_prev"),
+            Button(pygame.Rect(side_x + half + 8, 548, half, 32), "Circuit >", "circuit_next"),
+            Button(pygame.Rect(side_x, 586, side_w, 32), "Next Alternative [A]", "alternative"),
+            Button(pygame.Rect(side_x, 624, side_w, 32), "Start Race", "start"),
+            Button(pygame.Rect(side_x, 662, half, 32), "Algorithm Lab", "lab"),
+            Button(pygame.Rect(side_x + half + 8, 662, half, 32), "Main Menu", "menu"),
         ]
         self.preset = CostPreset.BALANCED
         self.source_id = 0
@@ -357,6 +360,12 @@ class TrackExplorerScreen(BaseScreen):
                 )
         elif action == "start":
             self.manager.start_selected_race()
+        elif action == "circuit_prev":
+            self.manager.select_circuit(-1)
+            self.on_enter()
+        elif action == "circuit_next":
+            self.manager.select_circuit(1)
+            self.on_enter()
         elif action == "lab":
             self.manager.switch(ScreenID.ALGORITHM_LAB)
         elif action == "menu":
@@ -377,10 +386,27 @@ class TrackExplorerScreen(BaseScreen):
             circuit.graph,
             self.graph_rect,
             self.manager.fonts.small,
-            highlighted_edges=self.dijkstra_result.edge_ids,
+            highlighted_edges=self.preset_routes[self.preset].edge_ids,
             secondary_edges=alternative_edges,
             highlighted_vertices=self.bfs_result.reachable_vertices,
         )
+        selected_route = self.preset_routes[self.preset]
+        for edge_id in selected_route.edge_ids:
+            points = self._view.edge_path(edge_id)
+            for first, second in zip(points, points[1:]):
+                pygame.draw.line(surface, (255, 184, 28), first, second, 4)
+        bfs_edges = _edge_ids_for_path(circuit.graph, self.bfs_result.path)
+        for edge_id in bfs_edges:
+            points = self._view.edge_path(edge_id)
+            for first, second in zip(points, points[1:]):
+                pygame.draw.line(surface, (34, 211, 238), first, second, 2)
+        route_nodes = [circuit.graph.vertex(vertex_id) for vertex_id in selected_route.path]
+        route_checkpoints = ["S" if node.type is VertexType.START else "F" if node.type is VertexType.FINISH else f"C{node.checkpoint_order}" for node in route_nodes if node.type in (VertexType.START, VertexType.FINISH, VertexType.CHECKPOINT)]
+        route_label = "ORDERED: " + " > ".join(route_checkpoints)
+        route_badge = pygame.Rect(self.graph_rect.x + 12, self.graph_rect.y + 12, self.manager.fonts.small.size(route_label)[0] + 18, 26)
+        pygame.draw.rect(surface, (8, 12, 22), route_badge, border_radius=8)
+        pygame.draw.rect(surface, ACCENT, route_badge, 1, border_radius=8)
+        text(surface, self.manager.fonts.small, route_label, (route_badge.x + 9, route_badge.centery), color=ACCENT, anchor="midleft")
         side = pygame.Rect(self.graph_rect.right + 16, 76, surface.get_width() - self.graph_rect.right - 36, 462)
         panel(surface, side, alternate=True)
         x, y = side.x + 14, side.y + 12
@@ -391,8 +417,11 @@ class TrackExplorerScreen(BaseScreen):
         text(surface, self.manager.fonts.body, f"Source {self.source_id}  to  Target {self.target_id}", (x, y))
         y += 28
         text(surface, self.manager.fonts.small, f"BFS reachable: {len(self.bfs_result.reachable_vertices)}; min-edge path: {len(self.bfs_result.path) - 1 if self.bfs_result.path else 'unreachable'}", (x, y))
-        y += 23
-        text(surface, self.manager.fonts.small, f"DFS cycle={self.dfs_result.has_cycle}; alt paths={len(self.dfs_result.alternative_paths)}; dead ends={self.dfs_result.dead_ends}", (x, y))
+        reachable_checkpoints = [vertex for vertex in circuit.graph.checkpoints() if vertex.id in set(self.bfs_result.reachable_vertices)]
+        reachable_label = "Reachable CP: " + " ".join(f"C{vertex.checkpoint_order}" for vertex in reachable_checkpoints)
+        text(surface, self.manager.fonts.small, _fit(self.manager.fonts.small, reachable_label, side.width - 28), (x, y + 20), color=ACCENT_2)
+        y += 43
+        text(surface, self.manager.fonts.small, f"DFS cycle={self.dfs_result.has_cycle}; alt paths={len(self.dfs_result.alternative_paths)}; dead ends={len(self.dfs_result.dead_ends)}", (x, y))
         y += 28
         if alternative_path:
             alternative_cost = sum(
