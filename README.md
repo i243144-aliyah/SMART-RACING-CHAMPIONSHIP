@@ -1,15 +1,28 @@
 # Smart Racing Championship
 
-Smart Racing Championship is a Python 3.12, Pygame-based university Design
-and Analysis of Algorithms project. This repository is currently at **Stage
-9 final audit**: the requirements/architecture foundation, graph and route models, BFS,
-DFS, Dijkstra, A*, 0/1 Knapsack, greedy selection, Kruskal MST, constrained
-backtracking, checkpoint-aware routing, fuel/nitro rules, deterministic event
-handling, three validated predefined circuits, a deterministic four-racer
-headless simulation, championship scoring, manual Merge/Quick/Heap Sort,
-heap-based top-k standings, five integrated Pygame screens, and all five
-reproducible experimental studies are present. The Windows executable is built
-and smoke-tested locally; final report/identity/archive assembly remains open.
+Smart Racing Championship is a Python 3.12, Pygame-based 2D racing game built for
+the Design and Analysis of Algorithms course. It runs three circuits as road graphs
+with 10 ordered checkpoints and 2 shortcuts each, one human racer and three
+deterministic opponents, fuel and nitro, dynamic road events, and a three-race
+championship. All 12 mandatory algorithms (BFS, DFS, Dijkstra, A*, 0/1 Knapsack DP,
+greedy, backtracking, Kruskal MST, binary heap, Merge Sort, Quick Sort, Heap Sort)
+are hand-written and used in the game. The game has five screens (Main Menu, Track
+Explorer, Racing Screen, Algorithm Lab, Championship Dashboard) and five
+reproducible experiments with raw results.
+
+## Team
+
+| Name | Registration number |
+|---|---|
+| Momna Khan | 24I-3119 |
+| Aliyah Ashraf | 24I-3144 |
+| Aimen Tasneem | 24I-3036 |
+
+
+## Third-party libraries and assets
+
+pygame-ce, pytest, Matplotlib and PyInstaller (see `requirements.txt`), and the
+Titillium Web font under the SIL Open Font License (`ui/assets/fonts/OFL.txt`).
 
 ## Requirements
 
