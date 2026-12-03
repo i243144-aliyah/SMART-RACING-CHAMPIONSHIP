@@ -940,10 +940,16 @@ class ChampionshipDashboardScreen(BaseScreen):
         for value, x in zip(("Pos", "Racer", "Points", "Wins", "Pos. sum", "Best lap", "Races"), columns):
             text(surface, self.manager.fonts.body, value, (x, 123), color=ACCENT)
         y = 164
-        top_ids = {standing.racer_id for standing in championship.top(min(self.top_count, len(standings))).items} if standings else set()
+        podium_ids = {standing.racer_id for standing in standings[:3]}
+        podium_colors = (ACCENT, (205, 220, 240), WARNING)
         for index, standing in enumerate(standings):
-            row = pygame.Rect(24, y, surface.get_width() - 48, 46)
-            pygame.draw.rect(surface, (31, 52, 75) if standing.racer_id in top_ids else (22, 32, 49), row, border_radius=6)
+            row = pygame.Rect(24, y, surface.get_width() - 48, 30)
+            pygame.draw.rect(surface, (35, 48, 68) if standing.racer_id in podium_ids else (19, 29, 45), row, border_radius=6)
+            if standing.racer_id in podium_ids:
+                rank_color = podium_colors[index]
+                pygame.draw.rect(surface, rank_color, (row.x, row.y + 4, 3, row.height - 8), border_radius=2)
+            else:
+                rank_color = TEXT
             values = (
                 index + 1,
                 standing.racer_name,
@@ -954,17 +960,21 @@ class ChampionshipDashboardScreen(BaseScreen):
                 standing.races_entered,
             )
             for value, x in zip(values, columns):
-                text(surface, self.manager.fonts.body, value, (x, y + 12))
-            y += 52
+                text(surface, self.manager.fonts.small if index < 3 else self.manager.fonts.body, value, (x, y + 7), color=rank_color if x == columns[0] else TEXT)
+            y += 34
         history = championship.race_history
         if not standings:
-            text(surface, self.manager.fonts.heading, "No completed race results yet.", (surface.get_width() // 2, 280), color=MUTED, anchor="center")
+            empty = pygame.Rect(220, 196, surface.get_width() - 440, 210)
+            panel(surface, empty, alternate=True)
+            text(surface, self.manager.fonts.heading, "Standings are ready for race results", (empty.centerx, empty.y + 56), color=TEXT, anchor="center")
+            text(surface, self.manager.fonts.body, "Start a Quick Race or Championship to populate the table.", (empty.centerx, empty.y + 102), color=MUTED, anchor="center")
+            text(surface, self.manager.fonts.body, "Merge, Quick, and Heap sort share the same standings order.", (empty.centerx, empty.y + 142), color=ACCENT_2, anchor="center")
         if history:
             race = history[self.race_index]
-            history_panel = pygame.Rect(24, 390, surface.get_width() - 48, 205)
+            history_panel = pygame.Rect(24, 512, surface.get_width() - 48, 116)
             panel(surface, history_panel, alternate=True)
             text(surface, self.manager.fonts.body, f"Race {self.race_index + 1}/{len(history)} results  [ / ]", (history_panel.x + 12, history_panel.y + 10), color=ACCENT_2)
-            result_y = history_panel.y + 40
+            result_y = history_panel.y + 34
             for award in race.awards:
                 performance = award.performance
                 timing = (
@@ -976,10 +986,10 @@ class ChampionshipDashboardScreen(BaseScreen):
                 text(
                     surface,
                     self.manager.fonts.small,
-                    f"P{award.ordered_position}  {performance.racer_name:16}  {timing:24}  fastest {fastest:8}  +{award.points} pts",
+                    _fit(self.manager.fonts.small, f"P{award.ordered_position}  {performance.racer_name}  {timing}  fastest {fastest}  +{award.points} pts", history_panel.width - 32),
                     (history_panel.x + 16, result_y),
                 )
-                result_y += 34
+                result_y += 20
         if standings and championship.complete:
             champion = championship.champion()
             text(surface, self.manager.fonts.heading, f"Champion: {champion.racer_name} — {champion.points} points", (surface.get_width() // 2, 625), color=GOOD, anchor="center")
