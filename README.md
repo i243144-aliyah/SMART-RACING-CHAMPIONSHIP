@@ -73,7 +73,7 @@ metadata, per-study reports, and offline PNG charts. See
 From the activated Python 3.12 environment:
 
 ```powershell
-python -m PyInstaller --noconfirm --clean --onefile --name SmartRacingChampionship main.py
+python -m PyInstaller --noconfirm --clean --onefile --name SmartRacingChampionship --add-data "ui\assets;ui\assets" main.py
 .\dist\SmartRacingChampionship.exe --headless-smoke
 ```
 
