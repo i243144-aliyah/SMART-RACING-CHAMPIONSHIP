@@ -29,6 +29,7 @@ from ui.theme import (
     ACCENT,
     ACCENT_2,
     BACKGROUND,
+    BORDER,
     DANGER,
     GOOD,
     MUTED,
@@ -579,14 +580,27 @@ class RacingScreen(BaseScreen):
         draw_focus_help(surface, self.manager.fonts.small, "P pause • N nitro • R replan • F refuel • 1-9 choose road at junctions")
 
 
+def _fit(font: pygame.font.Font, value: str, width: int) -> str:
+    """Shorten text with '...' so it never runs outside its panel."""
+    if font.size(value)[0] <= width:
+        return value
+    while value and font.size(value + "...")[0] > width:
+        value = value[:-1]
+    return value + "..."
+
+
 class AlgorithmLabScreen(BaseScreen):
     title = "Algorithm Lab / Visualization"
 
     def __init__(self, manager: ScreenManager) -> None:
         super().__init__(manager)
         self.controller = AlgorithmLabController(manager.circuit)
+        self._view = None
         width, height = manager.surface.get_size()
         self.graph_rect = pygame.Rect(320, 86, width - 340, height - 188)
+        self.map_rect = pygame.Rect(
+            self.graph_rect.x, self.graph_rect.y, self.graph_rect.width, self.graph_rect.height - 120
+        )
         self.buttons = [
             Button(pygame.Rect(320, height - 88, 145, 38), "Play/Pause", "play"),
             Button(pygame.Rect(475, height - 88, 110, 38), "Step", "step"),
@@ -602,6 +616,17 @@ class AlgorithmLabScreen(BaseScreen):
             self.controller = AlgorithmLabController(self.manager.circuit)
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if (
+            event.type == pygame.MOUSEBUTTONDOWN
+            and event.button == 1
+            and self._view is not None
+            and self.map_rect.collidepoint(event.pos)
+            and self.controller.run.traced
+        ):
+            vertex_id = self._view.closest_vertex(event.pos)
+            if vertex_id is not None:
+                self.controller.pick_vertex(vertex_id)
+                return
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_LEFT:
                 self.controller.select(-1)
@@ -645,6 +670,7 @@ class AlgorithmLabScreen(BaseScreen):
 
     def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
+        fonts = self.manager.fonts
         left = pygame.Rect(20, 76, 280, surface.get_height() - 126)
         panel(surface, left, alternate=True)
         y = 88
@@ -652,32 +678,147 @@ class AlgorithmLabScreen(BaseScreen):
         for index, algorithm in enumerate(LAB_ALGORITHMS):
             if algorithm.group != current_group:
                 current_group = algorithm.group
-                text(surface, self.manager.fonts.small, current_group, (32, y), color=ACCENT)
+                text(surface, fonts.small, current_group, (32, y), color=ACCENT)
                 y += 20
-            marker = ">" if index == self.controller.selected_index else " "
-            color = TEXT if index == self.controller.selected_index else MUTED
-            text(surface, self.manager.fonts.small, f"{marker} {algorithm.name}", (40, y), color=color)
+            selected = index == self.controller.selected_index
+            if selected:
+                pygame.draw.rect(surface, (30, 48, 78), (28, y - 3, 264, 21), border_radius=6)
+                pygame.draw.rect(surface, ACCENT_2, (28, y - 3, 3, 21), border_radius=2)
+            text(surface, fonts.small, algorithm.name, (42, y), color=TEXT if selected else MUTED)
             y += 21
         panel(surface, self.graph_rect)
         run = self.controller.run
-        draw_graph(
+        state = self.controller.frame_state()
+        self._view = None
+        if run.show_map and run.traced:
+            highlighted = (
+                run.highlighted_edges
+                if state.final
+                else ((state.current_edge,) if state.current_edge is not None else ())
+            )
+            self._view = draw_graph(
+                surface,
+                self.controller.circuit.graph,
+                self.map_rect,
+                fonts.small,
+                highlighted_edges=highlighted,
+                secondary_edges=state.explored_edges,
+                vertex_marks=state.marks,
+                legend=False,
+            )
+            self._draw_trace_tags(surface)
+            self._draw_state_key(surface)
+        elif run.show_map:
+            draw_graph(
+                surface,
+                self.controller.circuit.graph,
+                self.map_rect,
+                fonts.small,
+                highlighted_edges=run.highlighted_edges,
+                highlighted_vertices=run.highlighted_vertices,
+                legend=False,
+            )
+        else:
+            self._draw_data_panel(surface, run)
+        self._draw_overlay(surface, run, state)
+        draw_focus_help(surface, fonts.small, "Left/Right algorithm • Space play/pause • . step • Backspace reset • +/- speed • click two vertices to pick source/target • Esc menu")
+
+    def _draw_trace_tags(self, surface: pygame.Surface) -> None:
+        fonts = self.manager.fonts
+        used_same = self.controller.source_id == self.controller.target_id
+        for vertex_id, label, color, drop in (
+            (self.controller.source_id, "SOURCE", GOOD, 20),
+            (self.controller.target_id, "TARGET", ACCENT, 40 if used_same else 20),
+        ):
+            point = self._view.point(vertex_id)
+            width = fonts.small.size(label)[0] + 14
+            pill = pygame.Rect(0, 0, width, 17)
+            pill.midtop = (int(point.x), int(point.y) + drop)
+            pygame.draw.rect(surface, (8, 12, 22), pill, border_radius=8)
+            pygame.draw.rect(surface, color, pill, 1, border_radius=8)
+            text(surface, fonts.small, label, pill.center, color=color, anchor="center")
+
+    def _draw_state_key(self, surface: pygame.Surface) -> None:
+        fonts = self.manager.fonts
+        x = self.map_rect.x + 18
+        y = self.map_rect.y + 20
+        for label, color, width in (
+            ("Frontier (waiting)", ACCENT, 3),
+            ("Expanded (done)", GOOD, 2),
+            ("Current", TEXT, 3),
+        ):
+            pygame.draw.circle(surface, color, (x + 8, y), 8, width)
+            rect = text(surface, fonts.small, label, (x + 22, y), color=TEXT, anchor="midleft")
+            x = rect.right + 22
+        text(
             surface,
-            self.controller.circuit.graph,
-            self.graph_rect,
-            self.manager.fonts.small,
-            highlighted_edges=run.highlighted_edges,
-            highlighted_vertices=run.highlighted_vertices,
+            fonts.small,
+            self.controller.pick_message,
+            (self.map_rect.right - 16, y),
+            color=MUTED,
+            anchor="midright",
         )
-        overlay = pygame.Rect(self.graph_rect.x + 12, self.graph_rect.bottom - 118, self.graph_rect.width - 24, 104)
-        pygame.draw.rect(surface, (9, 15, 27), overlay, border_radius=8)
+
+    def _draw_data_panel(self, surface: pygame.Surface, run) -> None:
+        fonts = self.manager.fonts
+        area = pygame.Rect(
+            self.graph_rect.x + 18, self.graph_rect.y + 14, self.graph_rect.width - 36, self.map_rect.height - 20
+        )
+        y = area.y
+        text(surface, fonts.small, "INPUT DATA", (area.x, y), color=MUTED)
+        y += 24
+        for line in self.controller.input_summary():
+            text(surface, fonts.body, line, (area.x + 6, y), color=TEXT)
+            y += 25
+        y += 12
+        text(surface, fonts.small, "STEP LOG (production trace)", (area.x, y), color=MUTED)
+        y += 24
+        row = 23
+        visible = max(1, (area.bottom - y) // row)
+        current = self.controller.frame_index
+        total = len(run.frames)
+        first = max(0, min(current - visible + 3, total - visible))
+        for index in range(first, min(total, first + visible)):
+            box = pygame.Rect(area.x, y, area.width, row - 2)
+            if index == current:
+                pygame.draw.rect(surface, (30, 48, 78), box, border_radius=6)
+                pygame.draw.rect(surface, ACCENT, (box.x, box.y + 2, 3, box.height - 4), border_radius=2)
+                color = TEXT
+            elif index < current:
+                color = MUTED
+            else:
+                color = (84, 100, 126)
+            line = _fit(fonts.mono, f"{index + 1:>3}   {run.frames[index]}", area.width - 24)
+            text(surface, fonts.mono, line, (box.x + 12, box.centery), color=color, anchor="midleft")
+            y += row
+
+    def _draw_overlay(self, surface: pygame.Surface, run, state) -> None:
+        fonts = self.manager.fonts
+        overlay = pygame.Rect(self.graph_rect.x + 12, self.graph_rect.bottom - 114, self.graph_rect.width - 24, 104)
+        pygame.draw.rect(surface, (8, 13, 24), overlay, border_radius=10)
+        pygame.draw.rect(surface, BORDER, overlay, 1, border_radius=10)
         selected = self.controller.selected
-        text(surface, self.manager.fonts.heading, f"{selected.group} • {selected.name}", (overlay.x + 12, overlay.y + 9), color=ACCENT_2)
         frame, total = self.controller.progress
-        text(surface, self.manager.fonts.mono, f"Step {frame}/{total}: {self.controller.current_frame}", (overlay.x + 12, overlay.y + 39))
-        counters = "  ".join(f"{name}={value}" for name, value in run.counters)
-        text(surface, self.manager.fonts.small, f"Counters: {counters or 'n/a'}", (overlay.x + 12, overlay.y + 65), color=MUTED)
-        text(surface, self.manager.fonts.small, f"Result: {run.result} • speed {self.controller.speed:g}x", (overlay.x + 12, overlay.y + 84), color=GOOD)
-        draw_focus_help(surface, self.manager.fonts.small, "Left/Right algorithm • Space play/pause • . step • Backspace reset • +/- speed • Esc menu")
+        inner = overlay.width - 28
+        text(surface, fonts.heading, selected.name, (overlay.x + 14, overlay.y + 8), color=ACCENT_2)
+        text(
+            surface,
+            fonts.small,
+            f"{selected.group}  •  step {frame}/{total}  •  speed {self.controller.speed:g}x",
+            (overlay.right - 14, overlay.y + 14),
+            color=MUTED,
+            anchor="topright",
+        )
+        text(surface, fonts.body, _fit(fonts.body, state.description, inner), (overlay.x + 14, overlay.y + 38), color=TEXT)
+        counters = "  ".join(f"{name} {value}" for name, value in run.counters)
+        if run.traced:
+            live = "  ".join(f"{name} {value}" for name, value in state.live)
+            text(surface, fonts.small, f"SO FAR   {live}", (overlay.x + 14, overlay.y + 63), color=ACCENT)
+            final = f"FINAL (production counters)   {counters}   |   {run.result}"
+            text(surface, fonts.small, _fit(fonts.small, final, inner), (overlay.x + 14, overlay.y + 83), color=MUTED)
+        else:
+            text(surface, fonts.small, _fit(fonts.small, f"Counters: {counters or 'n/a'}", inner), (overlay.x + 14, overlay.y + 63), color=MUTED)
+            text(surface, fonts.small, _fit(fonts.small, f"Result: {run.result}", inner), (overlay.x + 14, overlay.y + 83), color=GOOD)
 
 
 class ChampionshipDashboardScreen(BaseScreen):

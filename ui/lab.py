@@ -57,6 +57,21 @@ class LabRun:
     result: str
     highlighted_vertices: tuple[int, ...] = ()
     highlighted_edges: tuple[int, ...] = ()
+    steps: tuple[TraceStep, ...] = ()
+    show_map: bool = False
+    traced: bool = False
+
+
+@dataclass(slots=True)
+class FrameState:
+    """What the map should show after the current replay step (read-only view)."""
+
+    marks: dict
+    explored_edges: tuple
+    current_edge: int | None
+    live: tuple
+    description: str
+    final: bool
 
 
 class AlgorithmLabController:
@@ -64,6 +79,10 @@ class AlgorithmLabController:
 
     def __init__(self, circuit: Circuit | None = None) -> None:
         self.circuit = circuit or load_predefined_circuits()[0]
+        self.source_id = self.circuit.start_vertex_id
+        self.target_id = _final_checkpoint_id(self.circuit)
+        self._pick_source_next = True
+        self.pick_message = "Click a vertex to choose the source"
         self.selected_index = 0
         self.frame_index = 0
         self.playing = False
@@ -82,6 +101,92 @@ class AlgorithmLabController:
     @property
     def progress(self) -> tuple[int, int]:
         return self.frame_index + 1, len(self.run.frames)
+
+    def pick_vertex(self, vertex_id: int) -> None:
+        """Choose source then target by clicking; the same algorithm is re-run."""
+        if not self.run.traced:
+            return
+        if self._pick_source_next:
+            self.source_id = vertex_id
+            self._pick_source_next = False
+            self.pick_message = f"Source {vertex_id}. Now click the target vertex"
+            return
+        self.target_id = vertex_id
+        self._pick_source_next = True
+        self.pick_message = f"Route {self.source_id} to {vertex_id}. Click to choose a new source"
+        self.reset(recompute=True)
+
+    def frame_state(self) -> FrameState:
+        run = self.run
+        if not run.traced:
+            return FrameState({}, (), None, (), self.current_frame, False)
+        count = min(self.frame_index + 1, len(run.steps))
+        discovered: set[int] = set()
+        expanded: set[int] = set()
+        explored: list[int] = []
+        current: int | None = None
+        current_edge: int | None = None
+        relaxed = 0
+        for step in run.steps[:count]:
+            if step.action == "discover":
+                if step.neighbor_id is None:
+                    discovered.add(step.vertex_id)
+                else:
+                    discovered.add(step.neighbor_id)
+                    if step.edge_id is not None:
+                        explored.append(step.edge_id)
+                        current_edge = step.edge_id
+            elif step.action in ("expand", "visit"):
+                expanded.add(step.vertex_id)
+                discovered.add(step.vertex_id)
+                current = step.vertex_id
+            elif step.action == "relax":
+                if step.neighbor_id is not None:
+                    discovered.add(step.neighbor_id)
+                if step.edge_id is not None:
+                    explored.append(step.edge_id)
+                    current_edge = step.edge_id
+                relaxed += 1
+            elif step.action == "path":
+                current = step.vertex_id
+        final = self.frame_index >= len(run.frames) - 1
+        marks: dict[int, str] = {}
+        for vertex_id in discovered - expanded:
+            marks[vertex_id] = "frontier"
+        for vertex_id in expanded:
+            marks[vertex_id] = "expanded"
+        if current is not None and not final:
+            marks[current] = "current"
+        live = (
+            ("visited", len(discovered | expanded)),
+            ("expanded", len(expanded)),
+            ("relaxed", relaxed),
+        )
+        description = (
+            describe_step(run.steps[count - 1]) if count and not final else self.current_frame
+        )
+        return FrameState(
+            marks, tuple(dict.fromkeys(explored)), current_edge, live, description, final
+        )
+
+    def input_summary(self) -> tuple[str, ...]:
+        if self.selected_index in (4, 5):
+            lines = ["Budget 10   (cost / benefit / ratio)"]
+            for item in self._items():
+                ratio = "free" if item.cost == 0 else f"{item.benefit / item.cost:.1f}"
+                lines.append(f"{item.label or item.id}:  cost {item.cost}   benefit {item.benefit}   ratio {ratio}")
+            return tuple(lines)
+        if self.selected_index in (9, 10, 11):
+            return tuple(
+                f"{standing.racer_name}:  {standing.points} points,  {standing.wins} wins"
+                for standing in self._standings()
+            )
+        if self.selected_index == 8:
+            return (
+                "Insert: oil spill at t=1, road blockage at t=2, nitro booster at t=3",
+                "Extract order is decided by the key (time, priority, sequence)",
+            )
+        return ()
 
     def select(self, delta: int) -> None:
         self.selected_index = (self.selected_index + delta) % len(LAB_ALGORITHMS)
@@ -144,28 +249,28 @@ class AlgorithmLabController:
         if algorithm == "bfs":
             result = bfs(
                 graph,
-                self.circuit.start_vertex_id,
-                self.circuit.finish_vertex_id,
+                self.source_id,
+                self.target_id,
                 trace=collector,
             )
             path = result.path
-            edges: tuple[int, ...] = ()
+            edges: tuple[int, ...] = _path_edges(graph, path)
         elif algorithm == "dfs":
             result = analyze_dfs(
                 graph,
-                self.circuit.start_vertex_id,
-                self.circuit.finish_vertex_id,
+                self.source_id,
+                self.target_id,
                 max_alternatives=5,
                 trace=collector,
             )
             path = result.main_path
-            edges = ()
+            edges = _path_edges(graph, path)
         else:
             function = dijkstra if algorithm == "dijkstra" else a_star
             result = function(
                 graph,
-                self.circuit.start_vertex_id,
-                self.circuit.finish_vertex_id,
+                self.source_id,
+                self.target_id,
                 model,
                 trace=collector,
             )
@@ -188,6 +293,9 @@ class AlgorithmLabController:
             result=f"found={getattr(result, 'found', bool(path))}; path vertices={len(path)}",
             highlighted_vertices=path,
             highlighted_edges=edges,
+            steps=tuple(collector.snapshot()[:MAX_TRACE_STEPS]),
+            show_map=True,
+            traced=True,
         )
 
     def _run_bfs(self) -> LabRun:
@@ -252,6 +360,7 @@ class AlgorithmLabController:
             counters=(("explored", result.explored_nodes), ("pruned", result.pruned_branches)),
             result=f"assignments={len(result.assignments)}; seed={result.seed}",
             highlighted_vertices=tuple(a.vertex_id for a in result.assignments),
+            show_map=True,
         )
 
     def _run_mst(self) -> LabRun:
@@ -269,6 +378,7 @@ class AlgorithmLabController:
             counters=(("examined", result.examined_edges), ("components", result.component_count)),
             result=f"connected={result.connected}; edges={len(result.edges)}",
             highlighted_edges=tuple(edge.id for edge in result.edges),
+            show_map=True,
         )
 
     def _run_event_heap(self) -> LabRun:
@@ -331,6 +441,57 @@ class AlgorithmLabController:
 
     def _run_heap_sort(self) -> LabRun:
         return self._sort_run(heap_sort)
+
+
+def _final_checkpoint_id(circuit: Circuit) -> int:
+    """Default Lab target: the last mandatory checkpoint (a longer, richer search)."""
+    best = None
+    for vertex in circuit.graph.vertices():
+        if vertex.checkpoint_order is not None and (
+            best is None or vertex.checkpoint_order > best.checkpoint_order
+        ):
+            best = vertex
+    return best.id if best is not None else circuit.finish_vertex_id
+
+
+def _path_edges(graph, path: tuple[int, ...]) -> tuple[int, ...]:
+    edges: list[int] = []
+    for a, b in zip(path, path[1:]):
+        for arc in graph.neighbors(a):
+            if arc.to_id == b:
+                edges.append(arc.edge_id)
+                break
+    return tuple(edges)
+
+
+def describe_step(step: TraceStep) -> str:
+    """Plain-language sentence for one production trace step."""
+    names = {"dijkstra": "Dijkstra", "astar": "A*", "a_star": "A*"}
+    name = names.get(step.algorithm, step.algorithm.upper())
+    queue = len(step.frontier)
+    if step.algorithm == "bfs":
+        if step.action == "discover" and step.neighbor_id is None:
+            return f"BFS starts: vertex {step.vertex_id} enters the queue"
+        if step.action == "discover":
+            return f"BFS discovers vertex {step.neighbor_id} from {step.vertex_id} via road {step.edge_id} (queue {queue})"
+        if step.action == "expand":
+            return f"BFS expands vertex {step.vertex_id} (queue {queue})"
+    if step.algorithm == "dfs":
+        if step.action == "visit":
+            return f"DFS visits vertex {step.vertex_id} (stack depth {queue})"
+        if step.action == "path":
+            return f"DFS explores alternative routes at vertex {step.vertex_id} (path length {queue})"
+    if step.algorithm == "knapsack_dp" and step.vertex_id is not None and step.neighbor_id is not None:
+        best = "" if step.value is None else f", best benefit {step.value:.0f}"
+        return f"DP table cell: item {step.vertex_id}, budget {step.neighbor_id} - {step.action}{best}"
+    if step.algorithm == "backtracking" and step.action == "try":
+        return f"Backtracking tries placing a role at vertex {step.vertex_id}"
+    cost = "" if step.value is None else f" (cost {step.value:.3f})"
+    if step.action == "expand":
+        return f"{name} expands vertex {step.vertex_id}{cost}"
+    if step.action == "relax":
+        return f"{name} relaxes road {step.edge_id}: vertex {step.vertex_id} to {step.neighbor_id}{cost}"
+    return _format_trace(step)
 
 
 def _format_trace(step: TraceStep) -> str:

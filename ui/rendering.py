@@ -296,6 +296,21 @@ def _vertex_label(vertex) -> str:
     )
 
 
+def _draw_mark(surface: pygame.Surface, center, mark: str | None) -> None:
+    """Algorithm-lab overlay: dim = not reached, rings = frontier / expanded / current."""
+    if mark is None:
+        dim = pygame.Surface((34, 34), pygame.SRCALPHA)
+        pygame.draw.circle(dim, (8, 12, 22, 165), (17, 17), 15)
+        surface.blit(dim, (center[0] - 17, center[1] - 17))
+    elif mark == "frontier":
+        pygame.draw.circle(surface, ACCENT, center, 17, 3)
+    elif mark == "expanded":
+        pygame.draw.circle(surface, GOOD, center, 16, 2)
+    elif mark == "current":
+        _glow_at(surface, center, 30, ACCENT_2, 190)
+        pygame.draw.circle(surface, TEXT, center, 19, 3)
+
+
 def _label(surface: pygame.Surface, font: pygame.font.Font, value: str, midbottom) -> None:
     width, height = font.size(value)
     pill = pygame.Rect(0, 0, width + 8, 16)
@@ -318,6 +333,7 @@ def draw_graph(
     highlighted_edges: tuple[int, ...] = (),
     secondary_edges: tuple[int, ...] = (),
     highlighted_vertices: tuple[int, ...] = (),
+    vertex_marks: dict | None = None,
     legend: bool = True,
 ) -> GraphView:
     # Keep the map clear of the legend strip along the bottom.
@@ -382,6 +398,8 @@ def draw_graph(
             _glow_at(surface, center, 26, VERTEX_COLORS[vertex.type], 150)
         label = _vertex_label(vertex)
         _draw_vertex_icon(surface, vertex.type, center, radius, vertex.active, font, label)
+        if vertex_marks is not None:
+            _draw_mark(surface, center, vertex_marks.get(vertex.id))
         if vertex.type not in (VertexType.CHECKPOINT, VertexType.START, VertexType.FINISH):
             _label(surface, font, label, (center[0], center[1] - 15))
 
