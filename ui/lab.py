@@ -356,6 +356,7 @@ class AlgorithmLabController:
         return LabRun(
             frames=(*frames, f"Final benefit {result.total_benefit}"),
             counters=(("states/examined", result.state_count),),
+            steps=tuple(collector.snapshot()[:MAX_TRACE_STEPS]),
             result=f"cost={result.total_cost}/10, benefit={result.total_benefit}",
         )
 
@@ -417,12 +418,12 @@ class AlgorithmLabController:
         queue = EventQueue()
         frames: list[str] = []
         steps: list[TraceStep] = []
-        events = (
-            queue.schedule(1, EventType.OIL_SPILL, 5, 0, magnitude=1),
-            queue.schedule(2, EventType.ROAD_BLOCKAGE, 5, 0),
-            queue.schedule(3, EventType.NITRO_BOOSTER, 3, 0, enabled=True),
-        )
-        for event in events:
+        for event_id, event_type, trigger_time, target_id, options in (
+            (1, EventType.OIL_SPILL, 5, 0, {"magnitude": 1}),
+            (2, EventType.ROAD_BLOCKAGE, 5, 0, {}),
+            (3, EventType.NITRO_BOOSTER, 3, 0, {"enabled": True}),
+        ):
+            event = queue.schedule(event_id, event_type, trigger_time, target_id, **options)
             frames.append(f"Insert {event.type.value}; heap size={len(queue)}")
             steps.append(TraceStep(
                 "event_heap", "insert", vertex_id=event.event_id,
@@ -475,6 +476,7 @@ class AlgorithmLabController:
         return LabRun(
             frames=(*frames, "Ranking complete"),
             counters=(("comparisons", result.comparisons),),
+            steps=tuple(collector.snapshot()[:MAX_TRACE_STEPS]),
             result=f"order={tuple(standing.racer_id for standing in result.items)}",
         )
 

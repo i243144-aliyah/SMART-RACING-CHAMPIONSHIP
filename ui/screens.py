@@ -1018,7 +1018,15 @@ class ChampionshipDashboardScreen(BaseScreen):
         championship = self.manager.active_championship
         records = championship.standings(self.method)
         standings = records.items
-        text(surface, self.manager.fonts.body, f"Races {championship.races_completed}/{championship.expected_races} • method {self.method.title()} Sort • comparisons {records.comparisons}", (24, 76), color=ACCENT_2)
+        champion = championship.champion() if championship.complete else None
+        chips = (f"RACES {championship.races_completed}/{championship.expected_races}", f"CHAMPION {champion.racer_name}" if champion else f"SORT {self.method.upper()}", f"COMPARISONS {records.comparisons}", f"TOP K {min(self.top_count, len(standings))}")
+        chip_x = 24
+        for label in chips:
+            chip = pygame.Rect(chip_x, 76, self.manager.fonts.small.size(label)[0] + 20, 26)
+            pygame.draw.rect(surface, (18, 31, 51), chip, border_radius=8)
+            pygame.draw.rect(surface, BORDER, chip, 1, border_radius=8)
+            text(surface, self.manager.fonts.small, label, chip.center, color=ACCENT_2 if not label.startswith("CHAMPION") else GOOD, anchor="center")
+            chip_x = chip.right + 9
         header = pygame.Rect(24, 112, surface.get_width() - 48, 42)
         panel(surface, header, alternate=True)
         columns = (42, 105, 365, 535, 650, 820, 1010)
@@ -1075,10 +1083,6 @@ class ChampionshipDashboardScreen(BaseScreen):
                     (history_panel.x + 16, result_y),
                 )
                 result_y += 20
-        if standings and championship.complete:
-            champion = championship.champion()
-            text(surface, self.manager.fonts.heading, f"Champion: {champion.racer_name} — {champion.points} points", (surface.get_width() // 2, 625), color=GOOD, anchor="center")
-        text(surface, self.manager.fonts.small, f"Top-k: {min(self.top_count, len(standings))} • shared comparator", (24, 620), color=MUTED)
         draw_focus_help(surface, self.manager.fonts.small, "Tab/arrows select • Enter activate • sorting and top-k use production implementations")
 
 

@@ -490,7 +490,8 @@ def draw_racers(
         tag = racer.name.upper()
         label_width = label_font.size(tag)[0]
         tag_rect = pygame.Rect(0, 0, label_width + 12, 20)
-        tag_rect.midbottom = (int(center.x), int(center.y - 10))
+        tag_rect.midbottom = (int(center.x), int(point.y - 12 - slot * 22))
+        tag_rect.clamp_ip(view.rect)
         pygame.draw.rect(surface, (7, 11, 20), tag_rect, border_radius=7)
         pygame.draw.rect(surface, color, tag_rect, 1, border_radius=7)
         text(surface, label_font, tag, tag_rect.center, color=TEXT, anchor="center")
