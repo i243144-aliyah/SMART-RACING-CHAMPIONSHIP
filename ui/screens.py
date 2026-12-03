@@ -209,22 +209,30 @@ class MainMenuScreen(BaseScreen):
                     focused=index == self.focus_index,
                 )
             return
-        text(
-            surface,
-            self.manager.fonts.heading,
-            "Plan routes. Manage resources. Race deterministic rivals.",
-            (surface.get_width() // 2, 115),
-            anchor="center",
+        circuit = self.manager.circuit
+        text(surface, self.manager.fonts.big, "NIGHT CIRCUIT", (72, 88), color=ACCENT)
+        text(surface, self.manager.fonts.heading, "SMART RACING CHAMPIONSHIP", (76, 148), color=TEXT)
+        text(surface, self.manager.fonts.body, "Plan the route. Read the race. Beat the clock.", (76, 182), color=MUTED)
+        preview = pygame.Rect(460, 206, 790, 324)
+        panel(surface, preview, alternate=True)
+        text(surface, self.manager.fonts.heading, circuit.name.upper(), (preview.x + 18, preview.y + 10), color=ACCENT_2)
+        map_rect = pygame.Rect(preview.x + 12, preview.y + 48, preview.width - 24, preview.height - 58)
+        draw_graph(surface, circuit.graph, map_rect, self.manager.fonts.small, legend=False)
+        stats = (
+            (f"{len(circuit.graph.vertices())} NODES", ACCENT_2),
+            (f"{len(circuit.graph.edges())} ROADS", TEXT),
+            (f"{len(circuit.graph.checkpoints())} CHECKPOINTS", ACCENT),
+            (f"{len(self.manager.circuits)} CIRCUITS", GOOD),
         )
-        text(
-            surface,
-            self.manager.fonts.body,
-            "Keyboard: arrows/Tab move focus, Enter activates, Escape returns. Mouse is also supported.",
-            (surface.get_width() // 2, 158),
-            color=MUTED,
-            anchor="center",
-        )
-        draw_focus_help(surface, self.manager.fonts.small, "Smart Racing Championship • pygame-ce • Titillium Web font (SIL OFL)")
+        chip_x = 462
+        for label, color in stats:
+            chip_width = self.manager.fonts.body.size(label)[0] + 28
+            chip = pygame.Rect(chip_x, 558, chip_width, 42)
+            pygame.draw.rect(surface, (18, 31, 51), chip, border_radius=10)
+            pygame.draw.rect(surface, BORDER, chip, 1, border_radius=10)
+            text(surface, self.manager.fonts.body, label, chip.center, color=color, anchor="center")
+            chip_x += chip_width + 10
+        draw_focus_help(surface, self.manager.fonts.small, "Arrows and Tab navigate; Enter activates; Escape returns; mouse supported")
 
 
 class TrackExplorerScreen(BaseScreen):
