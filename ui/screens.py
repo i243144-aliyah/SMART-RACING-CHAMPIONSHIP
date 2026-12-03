@@ -898,6 +898,10 @@ class AlgorithmLabScreen(BaseScreen):
             order = list(step.frontier) if step is not None and step.frontier else [item.racer_id for item in standings]
             if self.controller.selected_index == 11 and step is not None and step.action in ("sift_swap", "extract_max"):
                 active_indices = {step.vertex_id, step.neighbor_id}
+            elif step is not None and step.algorithm == "quick_sort" and step.action.startswith("partition["):
+                bounds = step.action.removeprefix("partition[").removesuffix("]").split(":")
+                low, high = (int(value) for value in bounds)
+                active_indices = set(range(low, high + 1))
             else:
                 active_indices = set()
             max_points = max((standing.points for standing in standings), default=1)
