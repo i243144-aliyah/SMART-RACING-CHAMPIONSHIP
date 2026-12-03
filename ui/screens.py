@@ -799,18 +799,24 @@ class AlgorithmLabScreen(BaseScreen):
     def _draw_data_panel(self, surface: pygame.Surface, run) -> None:
         fonts = self.manager.fonts
         area = pygame.Rect(
-            self.graph_rect.x + 18, self.graph_rect.y + 14, self.graph_rect.width - 36, self.map_rect.height - 20
+            self.graph_rect.x + 18, self.graph_rect.y + 14,
+            self.graph_rect.width - 36, self.map_rect.height - 20,
         )
         y = area.y
         text(surface, fonts.small, "INPUT DATA", (area.x, y), color=MUTED)
-        y += 24
+        y += 21
         for line in self.controller.input_summary():
-            text(surface, fonts.body, line, (area.x + 6, y), color=TEXT)
-            y += 25
-        y += 12
+            text(surface, fonts.small, _fit(fonts.small, line, area.width - 12), (area.x + 6, y), color=TEXT)
+            y += 19
+        y += 3
+        chart = pygame.Rect(area.x, y, area.width, 105)
+        pygame.draw.rect(surface, (11, 18, 31), chart, border_radius=8)
+        pygame.draw.rect(surface, BORDER, chart, 1, border_radius=8)
+        self._draw_algorithm_data(surface, chart, run)
+        y = chart.bottom + 8
         text(surface, fonts.small, "STEP LOG (production trace)", (area.x, y), color=MUTED)
-        y += 24
-        row = 23
+        y += 21
+        row = 22
         visible = max(1, (area.bottom - y) // row)
         current = self.controller.frame_index
         total = len(run.frames)
@@ -828,6 +834,85 @@ class AlgorithmLabScreen(BaseScreen):
             line = _fit(fonts.mono, f"{index + 1:>3}   {run.frames[index]}", area.width - 24)
             text(surface, fonts.mono, line, (box.x + 12, box.centery), color=color, anchor="midleft")
             y += row
+
+    def _draw_algorithm_data(self, surface: pygame.Surface, rect: pygame.Rect, run) -> None:
+        fonts = self.manager.fonts
+        idx = min(self.controller.frame_index, len(run.steps) - 1)
+        step = run.steps[idx] if run.steps else None
+        title = ("DP TABLE" if self.controller.selected_index == 4 else
+                 "ITEM SELECTION" if self.controller.selected_index == 5 else
+                 "EVENT MIN-HEAP" if self.controller.selected_index == 8 else
+                 "ARRAY PROCESS" )
+        text(surface, fonts.small, title, (rect.x + 10, rect.y + 5), color=ACCENT_2)
+        if self.controller.selected_index == 4:
+            items = self.controller._items()
+            cell_w = (rect.width - 58) / 11
+            cell_h = 17
+            values = {(0, budget): 0 for budget in range(11)}
+            for trace_step in run.steps[:idx + 1]:
+                if trace_step.algorithm == "knapsack_dp" and trace_step.action in ("take", "exclude"):
+                    row = next((number + 1 for number, item in enumerate(items) if item.id == trace_step.vertex_id), 0)
+                    values[(row, trace_step.neighbor_id)] = int(trace_step.value or 0)
+            current_cell = None
+            if step is not None and step.algorithm == "knapsack_dp" and step.action in ("take", "exclude"):
+                current_cell = (next((number + 1 for number, item in enumerate(items) if item.id == step.vertex_id), 0), step.neighbor_id)
+            for budget in range(11):
+                text(surface, fonts.small, str(budget), (rect.x + 51 + budget * cell_w, rect.y + 24), color=MUTED, anchor="center")
+            for row in range(1, 5):
+                text(surface, fonts.small, f"I{row}", (rect.x + 16, rect.y + 39 + (row - 1) * cell_h), color=TEXT, anchor="midleft")
+                for budget in range(11):
+                    cell = pygame.Rect(int(rect.x + 38 + budget * cell_w), rect.y + 32 + (row - 1) * cell_h, max(18, int(cell_w - 2)), cell_h)
+                    fill = (84, 59, 12) if current_cell == (row, budget) else (24, 38, 58)
+                    pygame.draw.rect(surface, fill, cell, border_radius=3)
+                    pygame.draw.rect(surface, ACCENT if current_cell == (row, budget) else BORDER, cell, 1, border_radius=3)
+                    text(surface, fonts.small, str(values.get((row, budget), "-")), cell.center, color=TEXT, anchor="center")
+        elif self.controller.selected_index == 5:
+            chosen = set(step.frontier) if step is not None else set()
+            items = self.controller._items()
+            for index, item in enumerate(items):
+                y = rect.y + 32 + index * 17
+                track = pygame.Rect(rect.x + 74, y, rect.width - 230, 12)
+                pygame.draw.rect(surface, (26, 39, 58), track, border_radius=5)
+                fill_w = int(track.width * item.benefit / 30)
+                pygame.draw.rect(surface, ACCENT if step and step.vertex_id == item.id else (34, 211, 238) if item.id in chosen else (67, 86, 112), pygame.Rect(track.x, track.y, fill_w, track.height), border_radius=5)
+                text(surface, fonts.small, item.label or str(item.id), (rect.x + 12, y - 2), color=TEXT)
+                text(surface, fonts.small, f"cost {item.cost}  benefit {item.benefit}", (track.right + 10, y - 2), color=MUTED)
+        elif self.controller.selected_index == 8:
+            event_name = {1: "OIL", 2: "BLOCK", 3: "NITRO"}
+            heap_ids = step.frontier if step is not None else ()
+            if not heap_ids:
+                text(surface, fonts.body, "Heap is empty", (rect.centerx, rect.centery + 5), color=MUTED, anchor="center")
+            else:
+                centers = [(rect.centerx, rect.y + 42), (rect.centerx - 140, rect.y + 78), (rect.centerx + 140, rect.y + 78)]
+                for index, event_id in enumerate(heap_ids):
+                    center = centers[index]
+                    if index:
+                        pygame.draw.line(surface, BORDER, centers[0], center, 2)
+                    color = ACCENT if step and event_id == step.vertex_id else ACCENT_2
+                    pygame.draw.circle(surface, (20, 34, 52), center, 20)
+                    pygame.draw.circle(surface, color, center, 20, 2)
+                    text(surface, fonts.small, f"{event_name.get(event_id, 'EV')} {event_id}", center, color=TEXT, anchor="center")
+        else:
+            standings = self.controller._standings()
+            by_id = {standing.racer_id: standing for standing in standings}
+            order = list(step.frontier) if step is not None and step.frontier else [item.racer_id for item in standings]
+            if self.controller.selected_index == 11 and step is not None and step.action in ("sift_swap", "extract_max"):
+                active_indices = {step.vertex_id, step.neighbor_id}
+            else:
+                active_indices = set()
+            max_points = max((standing.points for standing in standings), default=1)
+            slot_w = (rect.width - 34) / max(1, len(order))
+            base_y = rect.bottom - 27
+            for position, racer_id in enumerate(order):
+                standing = by_id.get(racer_id)
+                if standing is None:
+                    continue
+                height = max(8, int(56 * standing.points / max_points))
+                bar = pygame.Rect(int(rect.x + 17 + position * slot_w), base_y - height, max(18, int(slot_w - 10)), height)
+                active = position in active_indices
+                pygame.draw.rect(surface, ACCENT if active else (34, 211, 238), bar, border_radius=4)
+                text(surface, fonts.small, f"R{racer_id}", (bar.centerx, base_y + 2), color=TEXT, anchor="midtop")
+                text(surface, fonts.small, str(standing.points), (bar.centerx, bar.y - 1), color=MUTED, anchor="midbottom")
 
     def _draw_overlay(self, surface: pygame.Surface, run, state) -> None:
         fonts = self.manager.fonts

@@ -416,12 +416,19 @@ class AlgorithmLabController:
     def _run_event_heap(self) -> LabRun:
         queue = EventQueue()
         frames: list[str] = []
-        queue.schedule(1, EventType.OIL_SPILL, 5, 0, magnitude=1)
-        frames.append(f"Insert oil spill; heap size={len(queue)}")
-        queue.schedule(2, EventType.ROAD_BLOCKAGE, 5, 0)
-        frames.append(f"Insert blockage; heap size={len(queue)}")
-        queue.schedule(3, EventType.NITRO_BOOSTER, 3, 0, enabled=True)
-        frames.append(f"Insert booster; root={queue.peek().event_id}")
+        steps: list[TraceStep] = []
+        events = (
+            queue.schedule(1, EventType.OIL_SPILL, 5, 0, magnitude=1),
+            queue.schedule(2, EventType.ROAD_BLOCKAGE, 5, 0),
+            queue.schedule(3, EventType.NITRO_BOOSTER, 3, 0, enabled=True),
+        )
+        for event in events:
+            frames.append(f"Insert {event.type.value}; heap size={len(queue)}")
+            steps.append(TraceStep(
+                "event_heap", "insert", vertex_id=event.event_id,
+                frontier=tuple(entry.item.event_id for entry in queue._heap._entries),
+                value=event.trigger_time,
+            ))
         extracted_list = []
         while queue:
             event = queue.extract()
@@ -429,11 +436,17 @@ class AlgorithmLabController:
             frames.append(
                 f"Extract {event.type.value}: key={event.key}; remaining={len(queue)}"
             )
+            steps.append(TraceStep(
+                "event_heap", "extract", vertex_id=event.event_id,
+                frontier=tuple(entry.item.event_id for entry in queue._heap._entries),
+                value=event.trigger_time,
+            ))
         extracted = tuple(extracted_list)
         return LabRun(
             frames=(*tuple(frames), "Event heap empty"),
             counters=(("insertions", 3), ("extractions", 3)),
             result=f"order={tuple(event.event_id for event in extracted)}",
+            steps=tuple(steps),
         )
 
     @staticmethod
