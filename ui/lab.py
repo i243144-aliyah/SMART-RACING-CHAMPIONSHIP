@@ -162,6 +162,35 @@ class AlgorithmLabController:
             ("expanded", len(expanded)),
             ("relaxed", relaxed),
         )
+        if self.selected_index == 6:
+            tries = sum(step.action == "try" for step in run.steps[:count])
+            prunes = sum(step.action == "prune" for step in run.steps[:count])
+            live = (("explored", tries), ("pruned", prunes))
+            for step in run.steps[:count]:
+                if step.action in ("try", "place"):
+                    discovered.add(step.vertex_id)
+                    current = step.vertex_id
+                if step.action == "place":
+                    expanded.add(step.vertex_id)
+                if step.action == "backtrack":
+                    expanded.discard(step.vertex_id)
+        elif self.selected_index == 7:
+            examined = sum(step.algorithm == "kruskal" for step in run.steps[:count])
+            accepted = tuple(
+                step.edge_id for step in run.steps[:count]
+                if step.algorithm == "kruskal" and step.action == "accept" and step.edge_id is not None
+            )
+            explored.extend(accepted)
+            latest = next((step for step in reversed(run.steps[:count]) if step.algorithm == "kruskal"), None)
+            current_edge = latest.edge_id if latest is not None else None
+            live = (("examined", examined), ("accepted", len(accepted)))
+        marks = {}
+        for vertex_id in discovered - expanded:
+            marks[vertex_id] = "frontier"
+        for vertex_id in expanded:
+            marks[vertex_id] = "expanded"
+        if current is not None and not final:
+            marks[current] = "current"
         description = (
             describe_step(run.steps[count - 1]) if count and not final else self.current_frame
         )
@@ -361,6 +390,7 @@ class AlgorithmLabController:
             result=f"assignments={len(result.assignments)}; seed={result.seed}",
             highlighted_vertices=tuple(a.vertex_id for a in result.assignments),
             show_map=True,
+            traced=True,
         )
 
     def _run_mst(self) -> LabRun:
@@ -378,7 +408,9 @@ class AlgorithmLabController:
             counters=(("examined", result.examined_edges), ("components", result.component_count)),
             result=f"connected={result.connected}; edges={len(result.edges)}",
             highlighted_edges=tuple(edge.id for edge in result.edges),
+            steps=tuple(collector.snapshot()[:MAX_TRACE_STEPS]),
             show_map=True,
+            traced=True,
         )
 
     def _run_event_heap(self) -> LabRun:

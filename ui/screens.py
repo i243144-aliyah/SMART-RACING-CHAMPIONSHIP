@@ -814,8 +814,8 @@ class AlgorithmLabScreen(BaseScreen):
         if run.traced:
             live = "  ".join(f"{name} {value}" for name, value in state.live)
             text(surface, fonts.small, f"SO FAR   {live}", (overlay.x + 14, overlay.y + 63), color=ACCENT)
-            final = f"FINAL (production counters)   {counters}   |   {run.result}"
-            text(surface, fonts.small, _fit(fonts.small, final, inner), (overlay.x + 14, overlay.y + 83), color=MUTED)
+            text(surface, fonts.small, _fit(fonts.small, f"Production: {counters}", inner), (overlay.x + 14, overlay.y + 82), color=MUTED)
+            text(surface, fonts.small, _fit(fonts.small, f"Result: {run.result}", inner), (overlay.x + 14, overlay.y + 99), color=GOOD)
         else:
             text(surface, fonts.small, _fit(fonts.small, f"Counters: {counters or 'n/a'}", inner), (overlay.x + 14, overlay.y + 63), color=MUTED)
             text(surface, fonts.small, _fit(fonts.small, f"Result: {run.result}", inner), (overlay.x + 14, overlay.y + 83), color=GOOD)
