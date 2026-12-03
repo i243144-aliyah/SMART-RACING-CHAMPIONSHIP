@@ -34,6 +34,7 @@ from ui.theme import (
     TEXT,
     WARNING,
     Fonts,
+    draw_background,
     panel,
     text,
     wrap_lines,
@@ -109,8 +110,8 @@ class BaseScreen:
         del seconds
 
     def draw(self, surface: pygame.Surface) -> None:
-        surface.fill(BACKGROUND)
-        text(surface, self.manager.fonts.title, self.title, (20, 16), color=ACCENT)
+        draw_background(surface)
+        text(surface, self.manager.fonts.title, self.title, (20, 14), color=ACCENT)
         text(
             surface,
             self.manager.fonts.small,
@@ -221,7 +222,7 @@ class MainMenuScreen(BaseScreen):
             color=MUTED,
             anchor="center",
         )
-        draw_focus_help(surface, self.manager.fonts.small, "High-contrast vector interface • No external assets")
+        draw_focus_help(surface, self.manager.fonts.small, "Smart Racing Championship • pygame-ce • Titillium Web font (SIL OFL)")
 
 
 class TrackExplorerScreen(BaseScreen):
@@ -234,10 +235,10 @@ class TrackExplorerScreen(BaseScreen):
         side_x = self.graph_rect.right + 16
         side_w = width - side_x - 20
         self.buttons = [
-            Button(pygame.Rect(side_x, 560, side_w, 34), "Next Alternative [A]", "alternative"),
-            Button(pygame.Rect(side_x, 600, side_w, 34), "Start Race", "start"),
-            Button(pygame.Rect(side_x, 640, side_w, 34), "Algorithm Lab", "lab"),
-            Button(pygame.Rect(side_x, 680, side_w, 34), "Main Menu", "menu"),
+            Button(pygame.Rect(side_x, 548, side_w, 32), "Next Alternative [A]", "alternative"),
+            Button(pygame.Rect(side_x, 586, side_w, 32), "Start Race", "start"),
+            Button(pygame.Rect(side_x, 624, side_w, 32), "Algorithm Lab", "lab"),
+            Button(pygame.Rect(side_x, 662, side_w, 32), "Main Menu", "menu"),
         ]
         self.preset = CostPreset.BALANCED
         self.source_id = 0
@@ -336,7 +337,7 @@ class TrackExplorerScreen(BaseScreen):
                     self.message = f"Source vertex {vertex_id}; now choose destination."
                 else:
                     self.target_id = vertex_id
-                    self.message = f"Route {self.source_id} → {vertex_id} updated."
+                    self.message = f"Route {self.source_id} to {vertex_id} updated."
                 self._selecting_source = not self._selecting_source
                 self._refresh()
                 return
@@ -378,18 +379,18 @@ class TrackExplorerScreen(BaseScreen):
             secondary_edges=alternative_edges,
             highlighted_vertices=self.bfs_result.reachable_vertices,
         )
-        side = pygame.Rect(self.graph_rect.right + 16, 76, surface.get_width() - self.graph_rect.right - 36, 478)
+        side = pygame.Rect(self.graph_rect.right + 16, 76, surface.get_width() - self.graph_rect.right - 36, 462)
         panel(surface, side, alternate=True)
         x, y = side.x + 14, side.y + 12
         text(surface, self.manager.fonts.heading, circuit.name, (x, y), color=ACCENT_2)
         y += 34
-        text(surface, self.manager.fonts.small, f"Circuit ←/→  • preset P: {self.preset.value.title()}", (x, y), color=MUTED)
+        text(surface, self.manager.fonts.small, f"Circuit Left/Right • preset P: {self.preset.value.title()}", (x, y), color=MUTED)
         y += 26
-        text(surface, self.manager.fonts.body, f"Source {self.source_id} → Target {self.target_id}", (x, y))
+        text(surface, self.manager.fonts.body, f"Source {self.source_id}  to  Target {self.target_id}", (x, y))
         y += 28
         text(surface, self.manager.fonts.small, f"BFS reachable: {len(self.bfs_result.reachable_vertices)}; min-edge path: {len(self.bfs_result.path) - 1 if self.bfs_result.path else 'unreachable'}", (x, y))
         y += 23
-        text(surface, self.manager.fonts.small, f"DFS cycle={self.dfs_result.has_cycle}; alternatives={len(self.dfs_result.alternative_paths)}; dead ends={self.dfs_result.dead_ends}", (x, y))
+        text(surface, self.manager.fonts.small, f"DFS cycle={self.dfs_result.has_cycle}; alt paths={len(self.dfs_result.alternative_paths)}; dead ends={self.dfs_result.dead_ends}", (x, y))
         y += 28
         if alternative_path:
             alternative_cost = sum(
@@ -409,7 +410,7 @@ class TrackExplorerScreen(BaseScreen):
         else:
             text(surface, self.manager.fonts.small, "Destination unreachable", (x, y), color=DANGER)
         y += 32
-        text(surface, self.manager.fonts.body, "Ordered checkpoint routes (same displayed cost)", (x, y), color=ACCENT)
+        text(surface, self.manager.fonts.body, "Ordered checkpoint routes (same cost)", (x, y), color=ACCENT)
         y += 26
         for preset, route in self.preset_routes.items():
             value = "unreachable" if not route.found else f"D {route.distance:.0f} • T {route.estimated_time:.1f} • F {route.fuel:.1f} • C {route.scalar_cost:.4f}"
@@ -436,7 +437,7 @@ class TrackExplorerScreen(BaseScreen):
         for line in wrap_lines(self.manager.fonts.small, self.message, side.width - 28)[:1]:
             text(surface, self.manager.fonts.small, line, (x, y), color=MUTED)
             y += 20
-        draw_focus_help(surface, self.manager.fonts.small, "Mouse: source/destination • A alternative • P preset • ←/→ circuit • Tab/Enter actions")
+        draw_focus_help(surface, self.manager.fonts.small, "Mouse: source/destination • A alternative • P preset • Left/Right circuit • Tab/Enter actions")
 
 
 class RacingScreen(BaseScreen):
@@ -449,10 +450,10 @@ class RacingScreen(BaseScreen):
         x = self.graph_rect.right + 14
         w = width - x - 20
         self.buttons = [
-            Button(pygame.Rect(x, 532, w, 38), "Nitro [N]", "nitro"),
-            Button(pygame.Rect(x, 578, w, 38), "Replan [R]", "replan"),
-            Button(pygame.Rect(x, 624, w, 38), "Refuel 40 [F]", "refuel"),
-            Button(pygame.Rect(x, 670, w, 38), "Results", "results", False),
+            Button(pygame.Rect(x, 520, w, 36), "Nitro [N]", "nitro"),
+            Button(pygame.Rect(x, 562, w, 36), "Replan [R]", "replan"),
+            Button(pygame.Rect(x, 604, w, 36), "Refuel 40 [F]", "refuel"),
+            Button(pygame.Rect(x, 646, w, 36), "Results", "results", False),
         ]
         self.paused = False
         self.feedback = "Number keys choose an outgoing road at a vertex."
@@ -562,7 +563,7 @@ class RacingScreen(BaseScreen):
                 text(
                     surface,
                     self.manager.fonts.small,
-                    f"{index + 1}: edge {edge.id} → vertex {arc.to_id} • {state}{shortcut} • cost {cost:.4f}",
+                    f"{index + 1}: edge {edge.id} to vertex {arc.to_id} • {state}{shortcut} • cost {cost:.4f}",
                     (row.x + 5, row.y + 3),
                 )
         x = self.graph_rect.right + 14
@@ -573,7 +574,7 @@ class RacingScreen(BaseScreen):
         y = 160
         for racer in snapshot.racers:
             status = "FIN" if racer.finished else "DNF" if racer.dnf else f"L{racer.lap + 1} CP{racer.next_checkpoint_index}"
-            text(surface, self.manager.fonts.small, f"● {racer.name[:15]:15} {status:7}", (x + 12, y), color=CAR_COLORS[racer.id])
+            text(surface, self.manager.fonts.small, f"{racer.name[:15]:15} {status:7}", (x + 12, y), color=CAR_COLORS[racer.id])
             y += 20
             text(surface, self.manager.fonts.small, f"   fuel {racer.fuel:5.1f}  nitro {racer.nitro_charges}  edge {racer.current_edge_id}", (x + 12, y), color=MUTED)
             y += 27
@@ -676,7 +677,7 @@ class AlgorithmLabScreen(BaseScreen):
                 current_group = algorithm.group
                 text(surface, self.manager.fonts.small, current_group, (32, y), color=ACCENT)
                 y += 20
-            marker = "▶" if index == self.controller.selected_index else " "
+            marker = ">" if index == self.controller.selected_index else " "
             color = TEXT if index == self.controller.selected_index else MUTED
             text(surface, self.manager.fonts.small, f"{marker} {algorithm.name}", (40, y), color=color)
             y += 21
@@ -699,7 +700,7 @@ class AlgorithmLabScreen(BaseScreen):
         counters = "  ".join(f"{name}={value}" for name, value in run.counters)
         text(surface, self.manager.fonts.small, f"Counters: {counters or 'n/a'}", (overlay.x + 12, overlay.y + 65), color=MUTED)
         text(surface, self.manager.fonts.small, f"Result: {run.result} • speed {self.controller.speed:g}x", (overlay.x + 12, overlay.y + 84), color=GOOD)
-        draw_focus_help(surface, self.manager.fonts.small, "←/→ algorithm • Space play/pause • . step • Backspace reset • +/- speed • Esc menu")
+        draw_focus_help(surface, self.manager.fonts.small, "Left/Right algorithm • Space play/pause • . step • Backspace reset • +/- speed • Esc menu")
 
 
 class ChampionshipDashboardScreen(BaseScreen):
@@ -711,7 +712,7 @@ class ChampionshipDashboardScreen(BaseScreen):
         self.method = "merge"
         self.top_count = 3
         self.race_index = 0
-        y = height - 52
+        y = height - 76
         self.buttons = [
             Button(pygame.Rect(18, y, 128, 36), "Merge", "merge"),
             Button(pygame.Rect(152, y, 128, 36), "Quick", "quick"),
@@ -781,7 +782,7 @@ class ChampionshipDashboardScreen(BaseScreen):
         header = pygame.Rect(24, 112, surface.get_width() - 48, 42)
         panel(surface, header, alternate=True)
         columns = (42, 105, 365, 535, 650, 820, 1010)
-        for value, x in zip(("Pos", "Racer", "Points", "Wins", "Σ positions", "Best lap", "Races"), columns):
+        for value, x in zip(("Pos", "Racer", "Points", "Wins", "Pos. sum", "Best lap", "Races"), columns):
             text(surface, self.manager.fonts.body, value, (x, 123), color=ACCENT)
         y = 164
         top_ids = {standing.racer_id for standing in championship.top(min(self.top_count, len(standings))).items} if standings else set()
