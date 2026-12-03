@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from math import atan2, cos, degrees, sin
+from pathlib import Path
 
 import pygame
 
@@ -27,6 +28,11 @@ from ui.theme import (
     WARNING,
     text,
 )
+
+
+def _racer_tag_font() -> pygame.font.Font:
+    font_path = Path(__file__).resolve().parent / "assets" / "fonts" / "TitilliumWeb-SemiBold.ttf"
+    return pygame.font.Font(str(font_path), 15)
 
 
 VERTEX_COLORS = {
@@ -379,6 +385,14 @@ def draw_graph(
             _dashed(surface, view, edge.id, centre, dash=12, gap=8, width=3)
         else:
             _dashed(surface, view, edge.id, centre, width=2)
+        endpoints = (graph.vertex(edge.from_id), graph.vertex(edge.to_id))
+        is_lap_transfer = {vertex.type for vertex in endpoints} == {VertexType.START, VertexType.FINISH}
+        if is_lap_transfer:
+            _dashed(surface, view, edge.id, ACCENT, dash=10, gap=7, width=4)
+            position, _ = view.point_on_edge(edge.id, 0.5)
+            pygame.draw.circle(surface, (8, 12, 22), position, 11)
+            pygame.draw.circle(surface, ACCENT, position, 10, 2)
+            pygame.draw.line(surface, ACCENT, (position[0] - 4, position[1]), (position[0] + 4, position[1]), 2)
         if edge.directed:
             for fraction in (0.38, 0.62):
                 position, heading = view.point_on_edge(edge.id, fraction)
@@ -455,8 +469,9 @@ def draw_racers(
     view: GraphView,
     racers: tuple[RacerSnapshot, ...],
 ) -> None:
-    lateral = (-5.0, 5.0, -5.0, 5.0)
-    behind = (0.0, 0.0, 12.0, 12.0)
+    lateral = (-7.0, 7.0, -7.0, 7.0)
+    behind = (0.0, 0.0, 14.0, 14.0)
+    label_font = _racer_tag_font()
     for racer in racers:
         if racer.current_edge_id is None:
             point = view.point(racer.current_vertex_id)
@@ -472,6 +487,13 @@ def draw_racers(
         center = point + side * lateral[slot] - heading * behind[slot]
         color = CAR_COLORS[racer.id % len(CAR_COLORS)]
         _draw_car(surface, center, heading, color, is_player=racer.id == 0)
+        tag = racer.name.upper()
+        label_width = label_font.size(tag)[0]
+        tag_rect = pygame.Rect(0, 0, label_width + 12, 20)
+        tag_rect.midbottom = (int(center.x), int(center.y - 10))
+        pygame.draw.rect(surface, (7, 11, 20), tag_rect, border_radius=7)
+        pygame.draw.rect(surface, color, tag_rect, 1, border_radius=7)
+        text(surface, label_font, tag, tag_rect.center, color=TEXT, anchor="center")
 
 
 def _draw_car(surface: pygame.Surface, center, heading, color, *, is_player: bool) -> None:
