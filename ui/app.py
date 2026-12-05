@@ -28,8 +28,15 @@ def run_app(*, max_frames: int | None = None, headless: bool = False) -> int:
 
     pygame.init()
     try:
-        surface = pygame.display.set_mode(WINDOW_SIZE)
+        surface = pygame.display.set_mode(WINDOW_SIZE, pygame.SCALED | pygame.RESIZABLE)
         pygame.display.set_caption(WINDOW_TITLE)
+        if not headless:
+            # Fit small or scaled laptop screens: start maximized so the title
+            # bar and close button stay visible.
+            try:
+                pygame.Window.from_display_module().maximize()
+            except (AttributeError, pygame.error):
+                pass
         manager = ScreenManager(surface)
         clock = pygame.time.Clock()
         frames = 0
